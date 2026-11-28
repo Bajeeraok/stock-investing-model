@@ -89,3 +89,36 @@ def test_manual_cards_respects_max_cards(catalysts_file):
         mc.add_manual_article("AMZN", title=f"General thoughts {i}", text=f"analysis body {i}")
     cards = mc.manual_cards_for_ticker("AMZN", max_cards=2)
     assert len(cards) == 2
+
+
+def test_published_at_orders_backfill_and_dedupes_by_url(catalysts_file):
+    mc.add_manual_article("AMZN", title="New", text="b", url="https://c/new", published_at="2026-11-20T10:00:00-05:00")
+    mc.add_manual_article("AMZN", title="Old", text="b", url="https://c/old", published_at="2026-06-01T09:30:00-04:00")
+    mc.add_manual_article("AMZN", title="Old again", text="b", url="https://c/old", published_at="2026-06-01T09:30:00-04:00")
+    rows = mc._load()["AMZN"]
+    assert [r["title"] for r in rows] == ["New", "Old again"]
+    assert rows[1]["published_at"].startswith("2026-06-01T09:30")
+
+
+def test_published_rejects_future_and_garbage(catalysts_file):
+    assert mc.normalize_published("2999-01-01T00:00:00Z") is None
+    assert mc.normalize_published("not a date") is None
+    row = mc.add_manual_article("AMZN", title="t", text="b", published_at="junk")
+    assert row["published_at"] is None and mc.dated(row) == row["submitted_at"]
+
+
+def test_published_from_cnbc_text():
+    iso = mc.published_from_text("Club update\nPublished Fri, Jun 5 2026 10:15 AM EDT\nUpdated ...")
+    assert iso.startswith("2026-06-05T10:15")
+    assert mc.published_from_text("no date here") is None
+
+
+def test_old_club_view_expires_by_publish_date(catalysts_file):
+    mc.add_manual_article("AMZN", title="t", text="b", club={"rating": 1}, summary="s", published_at="2025-01-02T10:00:00-05:00")
+    assert mc.latest_club_view("AMZN") is None
+
+
+def test_club_views_kept_beyond_generic_cap(catalysts_file):
+    for i in range(mc.MAX_ARTICLES_PER_TICKER + 5):
+        mc.add_manual_article("AMZN", title=f"c{i}", text="b", url=f"https://c/{i}", club={"rating": 2}, summary="s")
+    assert len(mc._load()["AMZN"]) == mc.MAX_ARTICLES_PER_TICKER + 5

@@ -52,7 +52,7 @@ async def ingest_article(request: Request) -> dict:
     from fastapi.concurrency import run_in_threadpool
 
     from signals.club_extract import detect_tickers, extract_club_view
-    from signals.manual_catalysts import add_manual_article
+    from signals.manual_catalysts import add_manual_article, normalize_published, published_from_text
 
     extraction = await run_in_threadpool(extract_club_view, title, text, hints=([ticker] if ticker else []) + hints)
     club_by_ticker = (extraction or {}).get("tickers") or {}
@@ -75,6 +75,7 @@ async def ingest_article(request: Request) -> dict:
                 source=payload.get("source"),
                 club=club_by_ticker.get(sym),
                 summary=(extraction or {}).get("summary"),
+                published_at=normalize_published(payload.get("published")) or published_from_text(text),
             )
             stored.append(sym)
         except ValueError as e:
@@ -88,4 +89,5 @@ async def ingest_article(request: Request) -> dict:
         "tickers": stored,
         "club_tickers": list(club_by_ticker),
         "submitted_at": row.get("submitted_at"),
+        "published_at": row.get("published_at"),
     }

@@ -10,14 +10,17 @@ from __future__ import annotations
 
 import json
 import logging
+import re
+from datetime import datetime
 from typing import Any
 
 from config_loader import get_data_root
-from signals.time_et import now_iso_et
+from signals.time_et import now_iso_et, parse_iso_to_et
 
 logger = logging.getLogger(__name__)
 
 MAX_ARTICLES_PER_TICKER = 20
+MAX_CLUB_VIEWS_PER_TICKER = 200
 MAX_TEXT_CHARS = 20_000
 
 
@@ -38,6 +41,45 @@ def _load() -> dict[str, list[dict[str, Any]]]:
         return {}
 
 
+def normalize_published(value: Any) -> str | None:
+    """ISO timestamp (ET) for an article's publish time, or None when missing/unparseable/future."""
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    try:
+        dt = parse_iso_to_et(raw)
+    except (ValueError, TypeError, OSError):
+        return None
+    from signals.time_et import now_et
+
+    if dt > now_et():
+        return None
+    return dt.isoformat()
+
+
+_PUBLISHED_LINE = re.compile(
+    r"Published\s+(?:[A-Z][a-z]{2},\s+)?([A-Z][a-z]{2})\s+(\d{1,2})\s+(\d{4})\s*(?:(\d{1,2}):(\d{2})\s*([AP]M))?"
+)
+
+
+def published_from_text(text: str) -> str | None:
+    """CNBC body text carries a 'Published Fri, Nov 27 2026 10:15 AM EST' line; parse it (ET)."""
+    m = _PUBLISHED_LINE.search(text or "")
+    if not m:
+        return None
+    mon, day, year, hh, mm, ampm = m.groups()
+    try:
+        dt = datetime.strptime(f"{mon} {day} {year} {hh or 12}:{mm or '00'} {ampm or 'PM'}", "%b %d %Y %I:%M %p")
+    except ValueError:
+        return None
+    return normalize_published(dt.isoformat())
+
+
+def dated(row: dict[str, Any]) -> str | None:
+    """When the article was published, falling back to when it was clipped."""
+    return row.get("published_at") or row.get("submitted_at")
+
+
 def _save(data: dict[str, list[dict[str, Any]]]) -> None:
     p = _path()
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -54,8 +96,12 @@ def add_manual_article(
     source: str | None = None,
     club: dict[str, Any] | None = None,
     summary: str | None = None,
+    published_at: str | None = None,
 ) -> dict[str, Any]:
-    """Store one clipped article, most-recent-first, capped per ticker."""
+    """Store one clipped article, newest publish time first, capped per ticker.
+
+    Re-clipping the same URL replaces the earlier copy, so backfilling never double-counts a call.
+    """
     sym = (ticker or "").strip().upper()
     if not sym:
         raise ValueError("ticker is required")
@@ -70,6 +116,7 @@ def add_manual_article(
         "url": (url or "").strip() or None,
         "source": (source or "").strip() or None,
         "submitted_at": now_iso_et(),
+        "published_at": normalize_published(published_at),
     }
     if club:
         # Structured Club view replaces the article text: keep facts + a short summary only.
@@ -77,11 +124,22 @@ def add_manual_article(
         row["summary"] = (summary or "").strip()[:400] or None
         row["text"] = row["summary"] or title
     data = _load()
-    articles = data.get(sym) or []
+    articles = [a for a in (data.get(sym) or []) if not (row["url"] and a.get("url") == row["url"])]
     articles.insert(0, row)
-    data[sym] = articles[:MAX_ARTICLES_PER_TICKER]
+    articles.sort(key=lambda a: _sort_key(dated(a)), reverse=True)
+    club_rows = [a for a in articles if isinstance(a.get("club"), dict)][:MAX_CLUB_VIEWS_PER_TICKER]
+    other_rows = [a for a in articles if not isinstance(a.get("club"), dict)][:MAX_ARTICLES_PER_TICKER]
+    keep = {id(a) for a in club_rows + other_rows}
+    data[sym] = [a for a in articles if id(a) in keep]
     _save(data)
     return row
+
+
+def _sort_key(iso: str | None) -> float:
+    try:
+        return parse_iso_to_et(iso).timestamp() if iso else 0.0
+    except (ValueError, TypeError, OSError):
+        return 0.0
 
 
 def _fallback_card(row: dict[str, Any], ticker: str) -> dict[str, Any]:
@@ -91,7 +149,7 @@ def _fallback_card(row: dict[str, Any], ticker: str) -> dict[str, Any]:
     from signals.catalyst_detector import _age_label, _article_age_hours, _extract_domain, _horizon_from_age
 
     sym = ticker.strip().upper()
-    age_h = _article_age_hours(row.get("submitted_at"))
+    age_h = _article_age_hours(dated(row))
     age_l = _age_label(age_h)
     source = row.get("source") or _extract_domain(row.get("url"))
     source = source if source and source != "unknown" else ""
@@ -126,9 +184,9 @@ def latest_club_view(ticker: str, *, max_age_days: int = 120) -> dict[str, Any] 
         club = row.get("club")
         if not isinstance(club, dict):
             continue
-        if _article_age_hours(row.get("submitted_at")) > max_age_days * 24:
+        if _article_age_hours(dated(row)) > max_age_days * 24:
             return None
-        return {**club, "as_of": row.get("submitted_at"), "title": row.get("title"), "url": row.get("url"), "summary": row.get("summary")}
+        return {**club, "as_of": dated(row), "published_at": row.get("published_at"), "title": row.get("title"), "url": row.get("url"), "summary": row.get("summary")}
     return None
 
 
@@ -184,7 +242,7 @@ def manual_cards_for_ticker(ticker: str, *, max_cards: int = 2) -> list[dict[str
         headline = {
             "title": row.get("title"),
             "text": row.get("text"),
-            "published": row.get("submitted_at"),
+            "published": dated(row),
             "url": row.get("url"),
         }
         if isinstance(row.get("club"), dict):

@@ -55,7 +55,12 @@ sends it to your own backend. No credentials are stored anywhere, and nothing ru
     var m = a.href.match(/\/quotes\/([A-Za-z.\-]{1,6})/);
     if (m && tickers.indexOf(m[1].toUpperCase()) < 0) tickers.push(m[1].toUpperCase());
   });
-  var ticker = window.prompt("Main ticker (optional). Detected: " + (tickers.join(", ") || "none"), "");
+  // Publish time, so a clip of an old article is dated when the Club said it, not when you clipped it.
+  var pubMeta = document.querySelector("meta[property='article:published_time'],meta[itemprop='datePublished'],meta[name='pubdate']");
+  var timeEl = document.querySelector("time[datetime]");
+  var published = pubMeta ? pubMeta.content : (timeEl ? timeEl.getAttribute("datetime") : "");
+  var ticker = window.prompt("Main ticker (optional). Detected: " + (tickers.join(", ") || "none")
+    + ". Published: " + (published || "unknown"), "");
   if (ticker === null) return;
   fetch(INGEST_URL, {
     method: "POST",
@@ -63,10 +68,11 @@ sends it to your own backend. No credentials are stored anywhere, and nothing ru
     headers: { "Content-Type": "text/plain" },
     body: JSON.stringify({
       secret: SECRET, ticker: ticker, tickers: tickers,
-      title: document.title, text: root.innerText, url: location.href,
+      title: document.title, text: root.innerText, url: location.href, published: published,
     }),
   });
-  alert("Sent to Thrive Alpha: " + (ticker || tickers.join(", ") || "auto-detect"));
+  alert("Sent to Thrive Alpha: " + (ticker || tickers.join(", ") || "auto-detect")
+    + (published ? " (published " + published.slice(0, 10) + ")" : ""));
 })();
 ```
 
@@ -74,7 +80,7 @@ sends it to your own backend. No credentials are stored anywhere, and nothing ru
 placeholders):
 
 ```
-javascript:(function(){var u="REPLACE_WITH_YOUR_BACKEND_URL/api/ingest/article";var s="REPLACE_WITH_YOUR_SECRET";var r=document.querySelector(".ArticleBody-articleBody, [data-module='ArticleBody'], article")||document.querySelector("main")||document.body;var k=[];r.querySelectorAll('a[href*="/quotes/"]').forEach(function(a){var m=a.href.match(/\/quotes\/([A-Za-z.\-]{1,6})/);if(m&&k.indexOf(m[1].toUpperCase())<0)k.push(m[1].toUpperCase());});var t=window.prompt("Main ticker (optional). Detected: "+(k.join(", ")||"none"),"");if(t===null)return;fetch(u,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify({secret:s,ticker:t,tickers:k,title:document.title,text:r.innerText,url:location.href})});alert("Sent to Thrive Alpha: "+(t||k.join(", ")||"auto-detect"));})();
+javascript:(function(){var u="REPLACE_WITH_YOUR_BACKEND_URL/api/ingest/article";var s="REPLACE_WITH_YOUR_SECRET";var r=document.querySelector(".ArticleBody-articleBody, [data-module='ArticleBody'], article")||document.querySelector("main")||document.body;var k=[];r.querySelectorAll('a[href*="/quotes/"]').forEach(function(a){var m=a.href.match(/\/quotes\/([A-Za-z.\-]{1,6})/);if(m&&k.indexOf(m[1].toUpperCase())<0)k.push(m[1].toUpperCase());});var pe=document.querySelector("meta[property='article:published_time'],meta[itemprop='datePublished'],meta[name='pubdate']");var te=document.querySelector("time[datetime]");var p=pe?pe.content:(te?te.getAttribute("datetime"):"");var t=window.prompt("Main ticker (optional). Detected: "+(k.join(", ")||"none")+". Published: "+(p||"unknown"),"");if(t===null)return;fetch(u,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify({secret:s,ticker:t,tickers:k,title:document.title,text:r.innerText,url:location.href,published:p})});alert("Sent to Thrive Alpha: "+(t||k.join(", ")||"auto-detect")+(p?" (published "+p.slice(0,10)+")":""));})();
 ```
 
 ## Use
@@ -100,6 +106,17 @@ While reading an article (e.g. an Investing Club piece):
   model; only consider that after months of tracked results.
 - **Privacy:** clips stay in your backend's `DATA_ROOT/manual_catalysts.json`; nothing is shown
   publicly or redistributed.
+
+## Backfilling older articles
+
+Open older Club articles (trade alerts, "Club update" pieces) and clip them the same way. Each clip is
+dated by the article's publish time: the page's `article:published_time` / `datePublished` meta or
+`<time datetime>` tag, else the "Published Fri, Nov 27 2026 10:15 AM EST" line in the body. Only when
+none is found does it fall back to the clip time; the prompt then shows "Published: unknown", so skip
+that clip for backfill. Clipping the same URL again replaces the earlier copy, so a call is never counted
+twice. Rows stay in publish order, so an old clip never hides a newer Club view. Up to 200 Club views
+per ticker are kept (20 for other clips). Views older than 120 days don't show in Second opinions but
+stay stored for the backtest.
 
 ## Known limitations
 
