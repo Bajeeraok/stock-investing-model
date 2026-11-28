@@ -122,3 +122,7 @@ def test_club_views_kept_beyond_generic_cap(catalysts_file):
     for i in range(mc.MAX_ARTICLES_PER_TICKER + 5):
         mc.add_manual_article("AMZN", title=f"c{i}", text="b", url=f"https://c/{i}", club={"rating": 2}, summary="s")
     assert len(mc._load()["AMZN"]) == mc.MAX_ARTICLES_PER_TICKER + 5
+
+
+def test_published_accepts_cnbc_compact_offset():
+    assert mc.normalize_published("2026-11-27T15:27:11+0000").startswith("2026-11-27T10:27:11")

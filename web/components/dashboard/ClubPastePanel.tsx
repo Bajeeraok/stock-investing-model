@@ -68,7 +68,8 @@ export default function ClubPastePanel() {
   const submit = async () => {
     setError("");
     setResult(null);
-    if (!text.trim()) return setError("Paste the article text first.");
+    if (!text.trim()) return setError("Paste the article text (or a free cnbc.com link) first.");
+    const linkOnly = /^https?:\/\/\S+$/.test(text.trim());
     if (!secret.trim()) return setError("Enter your ARTICLE_INGEST_SECRET once (it stays on this device).");
     setBusy(true);
     try {
@@ -78,9 +79,9 @@ export default function ClubPastePanel() {
         body: JSON.stringify({
           secret: secret.trim(),
           ticker: ticker.trim(),
-          title: firstLine(text),
-          text,
-          url: url.trim() || null,
+          title: linkOnly ? "" : firstLine(text),
+          text: linkOnly ? "" : text,
+          url: linkOnly ? text.trim() : url.trim() || null,
           source: "CNBC Investing Club (pasted)",
           published: date ? `${date}T16:00:00` : null,
         }),
@@ -115,7 +116,8 @@ export default function ClubPastePanel() {
   return (
     <div className="space-y-3 text-sm text-slate-200">
       <p>
-        <b>How:</b> open the Club article, select all, copy, paste below, then tap Save. Only the Club&apos;s rating,
+        <b>How:</b> open the Club article, select all, copy, paste below, then tap Save. For free cnbc.com news, the
+        link alone works; Club articles need the copied text because we don&apos;t log in to read them. Only the Club&apos;s rating,
         target, trade and a short summary are kept, not the article.
       </p>
       <p>
@@ -131,7 +133,7 @@ export default function ClubPastePanel() {
       )}
       <textarea
         className={`${input} min-h-[160px]`}
-        placeholder="Paste the whole article here (including the 'Published …' line)"
+        placeholder="Paste the whole article text here (including the 'Published …' line), or just the link for a free cnbc.com article"
         value={text}
         onChange={(e) => setText(e.target.value)}
       />

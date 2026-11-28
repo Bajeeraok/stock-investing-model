@@ -46,6 +46,7 @@ def normalize_published(value: Any) -> str | None:
     raw = str(value or "").strip()
     if not raw:
         return None
+    raw = re.sub(r"([+-]\d{2})(\d{2})$", r"\1:\2", raw)
     try:
         dt = parse_iso_to_et(raw)
     except (ValueError, TypeError, OSError):

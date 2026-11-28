@@ -46,6 +46,23 @@ async def ingest_article(request: Request) -> dict:
     title = str(payload.get("title") or "").strip()
     text = str(payload.get("text") or "").strip()
     hints = [str(t) for t in (payload.get("tickers") or []) if t] if isinstance(payload.get("tickers"), list) else []
+    url = str(payload.get("url") or "").strip()
+    if not text and url:
+        from fastapi.concurrency import run_in_threadpool as _rt
+
+        from signals.cnbc_page import fetch_cnbc_article
+
+        try:
+            page = await _rt(fetch_cnbc_article, url)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        except Exception as e:
+            logger.warning("[article_ingest] link fetch failed %s: %s", url, e)
+            raise HTTPException(status_code=502, detail="Couldn't open that link. Paste the article text instead.")
+        title, text = page["title"] or title, page["text"]
+        hints = hints + [t for t in page["tickers"] if t not in hints]
+        if not payload.get("published"):
+            payload["published"] = page["published"]
     if not title or not text:
         raise HTTPException(status_code=400, detail="title and text are required")
 
