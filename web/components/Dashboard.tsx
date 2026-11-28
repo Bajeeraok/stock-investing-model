@@ -3,6 +3,7 @@
 import { ModelCheckPanel } from "./dashboard/ModelCheckPanel";
 import { InvestorRulesPanel } from "./dashboard/InvestorRulesPanel";
 import { ResearchPanel } from "./dashboard/ResearchPanel";
+import ClubPastePanel from "./dashboard/ClubPastePanel";
 import { BestSetupsPanel, BestSetupsTodayCard, bestSetupEdges, useBestSetups } from "./dashboard/BestSetupsPanel";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -1806,7 +1807,14 @@ export function Dashboard({ data, onRefresh, loading, isRefreshing = false, stal
                 </div>
               )}
               {moreSub === "model" && <ModelCheckPanel />}
-              {moreSub === "research" && <ResearchPanel onTickerClick={openTickerDetail} />}
+              {moreSub === "research" && (
+                <div className="space-y-4">
+                  <ToggleSection id="research-club-paste" title="Paste a CNBC Investing Club article" icon={<FileText className="h-5 w-5" />} defaultOpen={false}>
+                    <ClubPastePanel />
+                  </ToggleSection>
+                  <ResearchPanel onTickerClick={openTickerDetail} />
+                </div>
+              )}
               {moreSub === "admin" && (
                 <div className="space-y-4 sm:space-y-6">
                   <p className="text-[13px] text-td-muted">

@@ -107,6 +107,15 @@ While reading an article (e.g. an Investing Club piece):
 - **Privacy:** clips stay in your backend's `DATA_ROOT/manual_catalysts.json`; nothing is shown
   publicly or redistributed.
 
+## Phone: paste box instead
+
+No bookmarklet needed: More → Research → "Paste a CNBC Investing Club article"
+(`web/components/dashboard/ClubPastePanel.tsx`). Select all on the article, copy, paste, Save. It posts the
+same body to `/api/ingest/article` through the app's own proxy; the secret is entered once and kept in that
+device's localStorage. The publish time comes from the pasted "Published …" line (a date without a time is
+taken as 4 PM ET, so entry is the next open) or the optional date field. `GET /api/ingest/club-stats`
+returns counts only, for progress toward the 30-call test.
+
 ## Backfilling older articles
 
 Open older Club articles (trade alerts, "Club update" pieces) and clip them the same way. Each clip is

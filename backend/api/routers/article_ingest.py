@@ -90,4 +90,15 @@ async def ingest_article(request: Request) -> dict:
         "club_tickers": list(club_by_ticker),
         "submitted_at": row.get("submitted_at"),
         "published_at": row.get("published_at"),
+        "summary": (extraction or {}).get("summary"),
+        "club": {k: v for k, v in club_by_ticker.items() if k in stored},
+        "extraction": "ok" if extraction else "unavailable",
     }
+
+
+@router.get("/club-stats")
+async def get_club_stats() -> dict:
+    """Counts only (no article content): progress toward the ≥30-call Club backtest."""
+    from signals.manual_catalysts import club_stats
+
+    return club_stats()

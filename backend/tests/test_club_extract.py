@@ -83,3 +83,28 @@ def test_ingest_stores_each_detected_ticker(tmp_path, monkeypatch):
     assert res.json()["tickers"] == ["NVDA", "AMD"]
     assert mc._load()["NVDA"][0]["club"]["rating"] == 1
     assert "club" not in mc._load()["AMD"][0]
+
+
+def test_ingest_pasted_text_dates_from_published_line_and_reports_club(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_ROOT", str(tmp_path))
+    monkeypatch.delenv("ARTICLE_INGEST_SECRET", raising=False)
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    import signals.club_extract as ce
+    from api.routers.article_ingest import router
+
+    monkeypatch.setattr(ce, "llm_configured", lambda: True)
+    monkeypatch.setattr(ce, "make_llm", lambda: _fake_llm({"summary": "s", "tickers": {"NVDA": {"rating": 2, "price_target": 200}}}))
+    app = FastAPI()
+    app.include_router(router)
+    client = TestClient(app)
+    body = {"ticker": "", "title": "Club update", "text": "Club update\nPublished Mon, Jun 1 2026 9:05 AM EDT\nWe like Nvidia.", "published": None}
+    res = client.post("/ingest/article", content=json.dumps(body), headers={"Content-Type": "text/plain"})
+    assert res.status_code == 200, res.text
+    j = res.json()
+    assert j["published_at"].startswith("2026-06-01T09:05")
+    assert j["club"]["NVDA"]["rating"] == 2 and j["extraction"] == "ok"
+    client.post("/ingest/article", content=json.dumps(body), headers={"Content-Type": "text/plain"})
+    stats = client.get("/ingest/club-stats").json()
+    assert stats["club_views"] == 1 and stats["dated"] == 1 and stats["tickers"] == 1

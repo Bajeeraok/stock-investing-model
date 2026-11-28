@@ -63,13 +63,16 @@ _PUBLISHED_LINE = re.compile(
 
 
 def published_from_text(text: str) -> str | None:
-    """CNBC body text carries a 'Published Fri, Nov 27 2026 10:15 AM EST' line; parse it (ET)."""
+    """CNBC body text carries a 'Published Fri, Nov 27 2026 10:15 AM EST' line; parse it (ET).
+
+    A date without a time is taken as 4 PM ET, so the earliest entry is the next session's open.
+    """
     m = _PUBLISHED_LINE.search(text or "")
     if not m:
         return None
     mon, day, year, hh, mm, ampm = m.groups()
     try:
-        dt = datetime.strptime(f"{mon} {day} {year} {hh or 12}:{mm or '00'} {ampm or 'PM'}", "%b %d %Y %I:%M %p")
+        dt = datetime.strptime(f"{mon} {day} {year} {hh or 4}:{mm or '00'} {ampm or 'PM'}", "%b %d %Y %I:%M %p")
     except ValueError:
         return None
     return normalize_published(dt.isoformat())
@@ -124,7 +127,7 @@ def add_manual_article(
         row["summary"] = (summary or "").strip()[:400] or None
         row["text"] = row["summary"] or title
     data = _load()
-    articles = [a for a in (data.get(sym) or []) if not (row["url"] and a.get("url") == row["url"])]
+    articles = [a for a in (data.get(sym) or []) if not _same_article(a, row)]
     articles.insert(0, row)
     articles.sort(key=lambda a: _sort_key(dated(a)), reverse=True)
     club_rows = [a for a in articles if isinstance(a.get("club"), dict)][:MAX_CLUB_VIEWS_PER_TICKER]
@@ -133,6 +136,37 @@ def add_manual_article(
     data[sym] = [a for a in articles if id(a) in keep]
     _save(data)
     return row
+
+
+def _same_article(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    if a.get("url") and b.get("url"):
+        return a["url"] == b["url"]
+    return bool(b.get("published_at")) and a.get("published_at") == b["published_at"] and a.get("title") == b.get("title")
+
+
+def club_stats() -> dict[str, Any]:
+    """How many Club views are stored (counts toward the ≥30-call backtest), with date span."""
+    dates: list[str] = []
+    tickers: set[str] = set()
+    undated = 0
+    for sym, rows in _load().items():
+        for r in rows:
+            if not isinstance(r.get("club"), dict):
+                continue
+            tickers.add(sym)
+            if r.get("published_at"):
+                dates.append(r["published_at"])
+            else:
+                undated += 1
+    dates.sort()
+    return {
+        "club_views": len(dates) + undated,
+        "dated": len(dates),
+        "undated": undated,
+        "tickers": len(tickers),
+        "first": dates[0] if dates else None,
+        "last": dates[-1] if dates else None,
+    }
 
 
 def _sort_key(iso: str | None) -> float:
