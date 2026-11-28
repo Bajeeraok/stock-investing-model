@@ -67,3 +67,16 @@ def test_ingest_link_only(tmp_path, monkeypatch):
     assert res.status_code == 200, res.text
     j = res.json()
     assert j["tickers"][:2] == ["AMZN", "WMT"] and j["published_at"].startswith("2026-11-27T10:27")
+
+
+def test_club_link_refused_without_fetch(monkeypatch):
+    import requests
+
+    monkeypatch.setattr(requests, "get", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no fetch")))
+    with pytest.raises(ValueError, match="subscriber"):
+        cp.fetch_cnbc_article("https://www.cnbc.com/investingclub/2026/11/27/we-bought.html")
+
+
+def test_title_entities_unescaped():
+    page = PAGE.replace("Retail AI agents hit walls", "Jensen Huang&#x27;s return").format(body="x", premium="false")
+    assert cp.parse_cnbc_html(page)["title"] == "Jensen Huang's return"

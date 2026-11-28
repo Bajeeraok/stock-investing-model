@@ -5,6 +5,7 @@ serve a cut-off body, so they're refused and the user is asked to paste the text
 """
 from __future__ import annotations
 
+import html as _html
 import json
 import re
 from html.parser import HTMLParser
@@ -12,6 +13,10 @@ from typing import Any
 from urllib.parse import urlparse
 
 _BODY_CLASS = "ArticleBody-articleBody"
+_SUBSCRIBER = (
+    "This is a subscriber (Investing Club / PRO) article, so the link alone can't be read. "
+    "Open it while logged in, select all, copy, and paste the text instead."
+)
 _QUOTE = re.compile(r"/quotes/([A-Za-z.\-]{1,6})")
 
 
@@ -78,7 +83,7 @@ def parse_cnbc_html(html: str) -> dict[str, Any]:
     except ValueError:
         pass
     return {
-        "title": title.strip(),
+        "title": _html.unescape(title).strip(),
         "text": "\n\n".join(p.paras),
         "published": _meta(html, "article:published_time"),
         "tickers": p.tickers,
@@ -90,6 +95,8 @@ def fetch_cnbc_article(url: str, timeout: float = 20.0) -> dict[str, Any]:
     """Fetch and parse a public CNBC article. Raises ValueError with a user-facing reason."""
     if not is_cnbc_url(url):
         raise ValueError("Only cnbc.com links can be read from a link. For other sites, paste the text.")
+    if "/investingclub/" in urlparse(url).path or "/pro/" in urlparse(url).path:
+        raise ValueError(_SUBSCRIBER)
     import requests
 
     res = requests.get(url, timeout=timeout, headers={"User-Agent": "Mozilla/5.0 (ThriveAlpha article reader)"})
@@ -97,7 +104,7 @@ def fetch_cnbc_article(url: str, timeout: float = 20.0) -> dict[str, Any]:
         raise ValueError(f"CNBC returned HTTP {res.status_code}. Paste the article text instead.")
     page = parse_cnbc_html(res.text)
     if page["premium"]:
-        raise ValueError("This is a subscriber (Investing Club / PRO) article, so the link alone can't be read. Copy the article text and paste that instead.")
+        raise ValueError(_SUBSCRIBER)
     if len(page["text"]) < 300:
         raise ValueError("Couldn't read the article body from the link. Paste the article text instead.")
     return page
