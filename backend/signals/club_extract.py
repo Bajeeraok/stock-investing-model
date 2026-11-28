@@ -44,7 +44,7 @@ def llm_configured() -> bool:
     return bool((os.getenv("ANTHROPIC_API_KEY") or "").strip())
 
 
-def make_llm(model: str = "claude-haiku-4-5-20251001", max_tokens: int = 1500) -> LLMFn:
+def make_llm(model: str = "claude-haiku-4-5-20251001", max_tokens: int = 4000) -> LLMFn:
     import anthropic
 
     client = anthropic.Anthropic()
@@ -133,25 +133,43 @@ def extract_club_view(
     llm: LLMFn | None = None,
 ) -> dict[str, Any] | None:
     """{summary, tickers: {SYM: fields}} or None when no LLM is configured or the call fails."""
+    return extract_club_view_with_reason(title, text, hints=hints, llm=llm)[0]
+
+
+def extract_club_view_with_reason(
+    title: str,
+    text: str,
+    *,
+    hints: list[str] | None = None,
+    llm: LLMFn | None = None,
+    attempts: int = 2,
+) -> tuple[dict[str, Any] | None, str]:
+    """(view, status): status is "ok", "unconfigured" (no API key) or "failed" (API error / unreadable reply)."""
     if llm is None:
         if not llm_configured():
-            return None
+            return None, "unconfigured"
         try:
             llm = make_llm()
         except Exception as e:
             logger.warning("club_extract: anthropic unavailable: %s", e)
-            return None
+            return None, "unconfigured"
     found = detect_tickers(text, hints)
     user = (
         f"Title: {title}\n"
         + (f"Tickers linked in the article: {', '.join(found)}\n" if found else "")
         + f"\nArticle:\n{(text or '')[:MAX_INPUT_CHARS]}"
     )
-    try:
-        return parse_extraction(llm(SYSTEM, user))
-    except Exception as e:
-        logger.warning("club_extract failed: %s", e)
-        return None
+    for attempt in range(1, attempts + 1):
+        try:
+            raw = llm(SYSTEM, user)
+        except Exception as e:
+            logger.warning("club_extract call failed (attempt %d): %s", attempt, e)
+            continue
+        view = parse_extraction(raw)
+        if view is not None:
+            return view, "ok"
+        logger.warning("club_extract: unparseable reply (attempt %d, %d chars): %r", attempt, len(raw or ""), (raw or "")[-200:])
+    return None, "failed"
 
 
 def club_label(view: dict[str, Any]) -> tuple[str, str]:

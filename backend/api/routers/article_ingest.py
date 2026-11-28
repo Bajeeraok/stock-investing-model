@@ -68,10 +68,10 @@ async def ingest_article(request: Request) -> dict:
 
     from fastapi.concurrency import run_in_threadpool
 
-    from signals.club_extract import detect_tickers, extract_club_view
+    from signals.club_extract import detect_tickers, extract_club_view_with_reason
     from signals.manual_catalysts import add_manual_article, normalize_published, published_from_text
 
-    extraction = await run_in_threadpool(extract_club_view, title, text, hints=([ticker] if ticker else []) + hints)
+    extraction, extraction_status = await run_in_threadpool(extract_club_view_with_reason, title, text, hints=([ticker] if ticker else []) + hints)
     club_by_ticker = (extraction or {}).get("tickers") or {}
     symbols = [ticker] if ticker else []
     for s in list(club_by_ticker) + detect_tickers(text, hints):
@@ -109,7 +109,7 @@ async def ingest_article(request: Request) -> dict:
         "published_at": row.get("published_at"),
         "summary": (extraction or {}).get("summary"),
         "club": {k: v for k, v in club_by_ticker.items() if k in stored},
-        "extraction": "ok" if extraction else "unavailable",
+        "extraction": extraction_status,
     }
 
 

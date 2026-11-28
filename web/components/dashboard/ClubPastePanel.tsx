@@ -198,9 +198,11 @@ export default function ClubPastePanel() {
           ) : (
             <p>
               <b>Club view:</b>{" "}
-              {result.extraction === "unavailable"
+              {result.extraction === "unconfigured"
                 ? "not read (AI extraction is off on the server), so only the clip was stored."
-                : "no rating, target or trade found in this article."}
+                : result.extraction === "failed"
+                  ? "the AI read failed this time, so only the clip was stored. Tap Save again in a minute; it replaces this copy."
+                  : "no rating, target or trade found in this article."}
             </p>
           )}
           {result.summary && <p><b>Summary:</b> {result.summary}</p>}

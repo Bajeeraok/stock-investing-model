@@ -108,3 +108,27 @@ def test_ingest_pasted_text_dates_from_published_line_and_reports_club(tmp_path,
     client.post("/ingest/article", content=json.dumps(body), headers={"Content-Type": "text/plain"})
     stats = client.get("/ingest/club-stats").json()
     assert stats["club_views"] == 1 and stats["dated"] == 1 and stats["tickers"] == 1
+
+
+def test_extraction_status_retries_then_reports_failure():
+    from signals.club_extract import extract_club_view_with_reason
+
+    calls = []
+
+    def flaky(system, user):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("overloaded")
+        return json.dumps({"summary": "s", "tickers": {"NVDA": {"rating": 1}}})
+
+    view, status = extract_club_view_with_reason("t", "body", llm=flaky)
+    assert status == "ok" and view["tickers"]["NVDA"]["rating"] == 1 and len(calls) == 2
+    view, status = extract_club_view_with_reason("t", "body", llm=lambda s, u: '{"summary": "cut off')
+    assert view is None and status == "failed"
+
+
+def test_extraction_status_unconfigured(monkeypatch):
+    from signals.club_extract import extract_club_view_with_reason
+
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    assert extract_club_view_with_reason("t", "body") == (None, "unconfigured")
