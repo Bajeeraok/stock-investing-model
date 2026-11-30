@@ -757,6 +757,12 @@ def run_signals(
         except Exception as _so_exc:
             logger.debug("second_opinions %s: %s", ticker, _so_exc)
         try:
+            from signals.confidence_engine import news_score_for_row
+
+            row["news_score"] = news_score_for_row(ticker, config)
+        except Exception as _ns_exc:
+            logger.debug("news_score %s: %s", ticker, _ns_exc)
+        try:
             from signals.fetcher import fetch_ohlcv_dataframe
             from signals.level_touch_odds import compact_level_odds
 

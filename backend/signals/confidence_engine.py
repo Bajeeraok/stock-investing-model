@@ -1550,6 +1550,20 @@ def _score_nlp_sentiment(ticker: str, config: dict | None) -> dict | None:
         return None
 
 
+def news_score_for_row(ticker: str, config: dict | None) -> dict | None:
+    """Compact news-layer reading saved on nightly rows so the layer can be tested forward (logging only)."""
+    r = _score_nlp_sentiment(ticker, config)
+    if not r or r.get("score") is None:
+        return None
+    return {
+        "score": round(float(r["score"]), 3),
+        "raw": round(float(r["raw_score"]), 3) if r.get("raw_score") is not None else None,
+        "n": r.get("headline_count"),
+        "source": r.get("source"),
+        "method": r.get("method"),
+    }
+
+
 def _confidence_action_thresholds(config: dict | None) -> dict[str, float]:
     raw = ((config or {}).get("confidence") or {}).get("action_thresholds") or {}
     mr = (config or {}).get("model_rules") or {}
