@@ -420,12 +420,12 @@ export function ThisWeekCard({
 
 // ── Weather teaser + catalyst strip ─────────────────────────────────────────
 
-type StormSpell = { start: string; days: number; max_drawdown_pct: number; past_ended_by_now_pct: number; remaining_median_days: number | null; similar_n: number; similar_remaining_median_days: number | null };
+type StormSpell = { start: string; days: number; below_days?: number; continuous_since?: string | null; continuous_days?: number; max_drawdown_pct: number; past_ended_by_now_pct: number; remaining_median_days: number | null; similar_n: number; similar_remaining_median_days: number | null };
 type StormData = {
   as_of: string; spy: number; ma50: number; drawdown_pct: number; vix: number; vix_curve_inverted: boolean; active: boolean;
   spell?: StormSpell;
   past: { n: number; median_days: number; over_by_pct: Record<string, number>; deep_n: number; deep_median_days: number | null; spy_20d_after_median_pct: number | null; spy_20d_after_up_pct: number | null };
-  fear?: { score: number; label: string; parts: Record<string, number> } | null;
+  fear?: { score: number; label: string; parts: Record<string, number>; long_score?: number; long_label?: string; long_since?: string } | null;
   recent_spells: { start: string; end: string; days: number; max_drawdown_pct: number; max_vix: number; spy_20d_after_pct: number | null }[];
 };
 
@@ -453,6 +453,15 @@ function StormMeter() {
       <div className="mt-1.5 h-2 rounded-full bg-td-line/60" aria-label={`${sp.past_ended_by_now_pct}% of past spells were over by now`}>
         <div className="h-2 rounded-full bg-amber-400" style={{ width: `${pctDone}%` }} />
       </div>
+      {sp.below_days != null && (
+        <p className="mt-1.5 leading-snug">
+          <b>SPY below its 50-day average on {sp.below_days} of {sp.days} sessions</b>
+          {sp.continuous_since && (sp.continuous_days ?? 0) > 1
+            ? `, every day since ${sp.continuous_since} (${sp.continuous_days} sessions).`
+            : sp.continuous_since ? `, back below on ${sp.continuous_since}.` : ", and above it today."}{" "}
+          The spell ends after 5 straight closes above, so single up days don't end it.
+        </p>
+      )}
       <p className="mt-1.5 leading-snug">
         {sp.past_ended_by_now_pct}% of past stormy spells were over by day {sp.days}.
         {sp.similar_remaining_median_days != null && sp.similar_n >= 5
@@ -464,7 +473,11 @@ function StormMeter() {
       </p>
       {d.fear && (
         <p className="mt-1 leading-snug">
-          <b>Fear score {d.fear.score}/100 · {d.fear.label}.</b> Mood, not a timing signal: in our 2017–2026 test, high fear
+          <b>Fear score {d.fear.score}/100 · {d.fear.label}</b> (today vs the past year).
+          {d.fear.long_score != null && d.fear.long_since
+            ? ` Against every day since ${d.fear.long_since.slice(0, 4)}: ${d.fear.long_score}/100 · ${d.fear.long_label}.`
+            : ""}{" "}
+          Mood, not a timing signal: in our 2017–2026 test, high fear
           was followed by a higher average 20-day return but fewer up periods, so there's no reliable edge.
         </p>
       )}

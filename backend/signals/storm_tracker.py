@@ -71,7 +71,11 @@ def build(close: list[float], dates: list[str], vix: list[float], vix3m: list[fl
         ended_by_now = round(sum(1 for x in lens if x <= days) / len(lens) * 100)
         still = [x - days for x in lens if x > days]
         similar = [b - a2 + 1 for a2, b in past if b - a2 + 1 > days and peak_dd(a2, b) <= min(-0.07, dd / 100 + 0.02)]
-        out["spell"] = {"start": dates[a], "days": days, "max_drawdown_pct": round(dd, 1), "past_ended_by_now_pct": ended_by_now,
+        k = n - 1
+        while k >= a and below[k]:
+            k -= 1
+        out["spell"] = {"start": dates[a], "days": days, "below_days": sum(below[a:]),
+                        "continuous_since": dates[k + 1] if k < n - 1 else None, "continuous_days": n - 1 - k, "max_drawdown_pct": round(dd, 1), "past_ended_by_now_pct": ended_by_now,
                         "remaining_median_days": sorted(still)[len(still) // 2] if still else None,
                         "similar_n": len(similar),
                         "similar_remaining_median_days": (sorted(similar)[len(similar) // 2] - days) if similar else None}
@@ -89,20 +93,30 @@ def fear_score(d) -> dict[str, Any] | None:
                          "Below 125-day average": -(s / s.rolling(125).mean() - 1),
                          "Junk bonds lagging": -(r(d["HYG"], 20) - r(d["IEF"], 20)),
                          "Bonds beating stocks": r(d["TLT"], 20) - r(s, 20),
-                         "Drop from 60-day high": -(s / s.rolling(60).max() - 1)}).dropna().iloc[-253:]
+                         "Drop from 60-day high": -(s / s.rolling(60).max() - 1)}).dropna()
     if len(comp) < 253:
         return None
-    parts = {k: round(float((comp[k].iloc[:-1] < comp[k].iloc[-1]).mean() * 100)) for k in comp}
-    score = round(sum(parts.values()) / len(parts))
-    label = ("Extreme fear" if score >= 80 else "Fear" if score >= 60 else "Neutral" if score > 40
-             else "Greed" if score > 20 else "Extreme greed")
-    return {"score": score, "label": label, "parts": parts}
+
+    def rank(c):
+        parts = {k: round(float((c[k].iloc[:-1] < c[k].iloc[-1]).mean() * 100)) for k in c}
+        score = round(sum(parts.values()) / len(parts))
+        return score, _fear_label(score), parts
+
+    score, label, parts = rank(comp.iloc[-253:])
+    long_score, long_label, long_parts = rank(comp)
+    return {"score": score, "label": label, "parts": parts, "long_score": long_score, "long_label": long_label,
+            "long_parts": long_parts, "long_since": comp.index[0].date().isoformat()}
+
+
+def _fear_label(score: int) -> str:
+    return ("Extreme fear" if score >= 80 else "Fear" if score >= 60 else "Neutral" if score > 40
+            else "Greed" if score > 20 else "Extreme greed")
 
 
 def compute() -> dict[str, Any] | None:
     from signals.cache import cache_key, get_cached, set_cached
 
-    key = cache_key("storm_tracker", "v2")
+    key = cache_key("storm_tracker", "v3")
     hit = get_cached(key)
     if isinstance(hit, dict):
         return hit
