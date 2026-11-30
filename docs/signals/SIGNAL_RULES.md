@@ -74,7 +74,8 @@ to judge. The audit raises `buy_calls_losing_money`, `exit_calls_costing_money` 
 - Write every big analysis (including "tested, not shipped") to `docs/research/findings/` with its script, and add it to `docs/research/README.md`.
 - Prefer simple recalibration over new features. Fewer than ~30 scored cases = "watch, not enough data".
 - Already tested with no edge on S&P 500 large caps (don't re-propose without new data): composite score and price
-  factors, point-in-time fundamentals, post-earnings drift, insider clusters, dip-timing for index funds.
+  factors, point-in-time fundamentals, post-earnings drift, insider clusters, dip-timing for index funds,
+  analyst upgrades/downgrades and SEC 8-K items after the reaction day (2026-11-30 finding).
 - Short-term target distance: closer targets hit more often but lower average P&L (2014–26), so they stay as is.
 - Short-term band stop width (2014–26, uptrend entries, 20 days): old stop was hit first 54% of the time. Stop 2× /
   target 3× ATR: average +0.31→+0.45% (2014–19), +0.43→+0.63% (2020–26), losers 57→53%, average gain still above
