@@ -126,3 +126,11 @@ def test_club_views_kept_beyond_generic_cap(catalysts_file):
 
 def test_published_accepts_cnbc_compact_offset():
     assert mc.normalize_published("2026-11-27T15:27:11+0000").startswith("2026-11-27T10:27:11")
+
+
+def test_club_call_kind():
+    assert mc.club_call_kind({"action": "bought", "rating": 2}) == "buy_trade"
+    assert mc.club_call_kind({"action": "trimmed"}) == "sell_trade"
+    assert mc.club_call_kind({"rating": 2}) == "rating_2"
+    assert mc.club_call_kind({"price_target": 199}) == "target_only"
+    assert mc.club_call_kind({"stance": "neutral"}) == "view_only"

@@ -145,16 +145,32 @@ def _same_article(a: dict[str, Any], b: dict[str, Any]) -> bool:
     return bool(b.get("published_at")) and a.get("published_at") == b["published_at"] and a.get("title") == b.get("title")
 
 
+def club_call_kind(club: dict[str, Any]) -> str:
+    """buy_trade / sell_trade / rating_1..3 / target_only / view_only: a trade or rating is a testable call."""
+    action = club.get("action")
+    if action in ("bought", "initiated"):
+        return "buy_trade"
+    if action in ("sold", "trimmed", "exited"):
+        return "sell_trade"
+    if club.get("rating") in (1, 2, 3):
+        return f"rating_{club['rating']}"
+    return "target_only" if club.get("price_target") else "view_only"
+
+
 def club_stats() -> dict[str, Any]:
     """How many Club views are stored (counts toward the ≥30-call backtest), with date span."""
     dates: list[str] = []
     tickers: set[str] = set()
     undated = 0
+    kinds: dict[str, int] = {}
+    articles: set[str] = set()
     for sym, rows in _load().items():
         for r in rows:
             if not isinstance(r.get("club"), dict):
                 continue
             tickers.add(sym)
+            kinds[club_call_kind(r["club"])] = kinds.get(club_call_kind(r["club"]), 0) + 1
+            articles.add(r.get("url") or r.get("title") or "")
             if r.get("published_at"):
                 dates.append(r["published_at"])
             else:
@@ -165,6 +181,8 @@ def club_stats() -> dict[str, Any]:
         "dated": len(dates),
         "undated": undated,
         "tickers": len(tickers),
+        "articles": len(articles),
+        "by_kind": kinds,
         "first": dates[0] if dates else None,
         "last": dates[-1] if dates else None,
     }
