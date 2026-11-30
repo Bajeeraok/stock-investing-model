@@ -235,6 +235,7 @@ export function DayRangeCard({ data: initial, price, ticker }: { data?: DayRange
   const data = useLiveDayRange(ticker, initial);
   const stormy = useStormActive();
   const cardRef = useRef<HTMLElement>(null);
+  const [showMore, setShowMore] = useState(false);
   if (!data) return null;
   const live = data.phase === "intraday";
   const spot = price ?? data.last ?? data.ref_close;
@@ -246,6 +247,8 @@ export function DayRangeCard({ data: initial, price, ticker }: { data?: DayRange
   const when = live ? "before close" : "next session";
   const ll = likelyLow(data);
   const hrs = data.minutes_left != null ? `${Math.floor(data.minutes_left / 60)}h ${data.minutes_left % 60}m left` : "";
+
+  const high75 = dayLadder(data).find((r) => r.p === 0.75);
 
   return (
     <section ref={cardRef} className="rounded-xl border border-td-line bg-td-surface/60 p-4 space-y-3">
@@ -264,44 +267,12 @@ export function DayRangeCard({ data: initial, price, ticker }: { data?: DayRange
         </span>
       </div>
 
-      <div className="rounded-lg border border-td-line bg-td-surface/60 px-3 py-2 text-[13px] text-td-text">
-        <p className="text-[12px] font-semibold text-td-muted mb-0.5">In plain English</p>
-        <ul className="list-disc pl-4 space-y-0.5">
-          {plainSummary(data).map((x) => (
-            <li key={x}>{x}</li>
-          ))}
-        </ul>
-      </div>
-
-      {ll && (
-        <div className="rounded-lg border border-td-accent/40 bg-td-accent/10 px-3 py-2 text-[13px]">
-          <div className="flex justify-between gap-2">
-            <span className="font-semibold text-td-text">
-              {ll.soFar != null ? (ll.hi ? `Low so far ${usd(ll.soFar)} · next low` : "Today's low so far") : `Likely low ${live ? "today" : "next session"}`}
-            </span>
-            <span className="font-mono font-semibold text-td-accent">{usd(ll.hi ? ll.hi.dip : (ll.soFar as number))}</span>
-          </div>
-          <p className="text-[12px] text-td-muted mt-0.5">
-            {ll.hi ? (
-              <>
-                {pct(ll.hi.p)} chance it trades there {when} ({ll.where})
-                {ll.mid && <> · deeper {usd(ll.mid.dip)} at {pct(ll.mid.p)}</>}
-              </>
-            ) : (
-              <>
-                Already traded there.
-                {data.p_new_low != null && <> {pct(data.p_new_low)} chance of a new low below it {when}</>}
-                {data.p_close_below_day != null && <> · {pct(data.p_close_below_day)} it closes below it</>}.
-              </>
-            )}
-          </p>
-        </div>
-      )}
-
-      {stormy && (
-        <p className="mb-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-[13px] text-amber-200">
-          <b>Stormy market:</b> expect about 1 in 4 closes outside the 80% range, in either direction. Since 2000, on
-          stormy days the 80% range held about 77% of closes, with misses split evenly between big drops and big rebounds.
+      {live && data.p_close_green != null && (
+        <p className="text-[14px] text-td-text">
+          <span className={`font-semibold ${data.p_close_green >= 0.5 ? "text-td-accent" : "text-td-warn"}`}>
+            {data.p_close_green >= 0.5 ? "Up day likely" : "Down day likely"}
+          </span>{" "}
+          · {pct(data.p_close_green)} chance of a green close
         </p>
       )}
 
@@ -317,12 +288,12 @@ export function DayRangeCard({ data: initial, price, ticker }: { data?: DayRange
         )}
         {live && data.day_open != null && (
           <li className="flex justify-between gap-2">
-            <span className="text-td-muted">Open</span>
+            <span className="text-td-muted">{data.open_forecast?.open_mid != null ? "Open vs our forecast" : "Open"}</span>
             <span className="font-mono text-td-text">
               <span className="font-semibold">{usd(data.day_open)}</span>
               {data.open_forecast?.open_mid != null && (
                 <span className="text-td-muted">
-                  {" "}· predicted {usd(data.open_forecast.open_mid)} ({missPct(data.day_open, data.open_forecast.open_mid)})
+                  {" "}· forecast {usd(data.open_forecast.open_mid)} · off {missPct(data.day_open, data.open_forecast.open_mid)}
                 </span>
               )}
             </span>
@@ -333,178 +304,236 @@ export function DayRangeCard({ data: initial, price, ticker }: { data?: DayRange
           <span className="font-mono font-semibold text-td-text">{usd(data.close_mid)}</span>
         </li>
         <li className="flex justify-between gap-2">
-          <span className="text-td-muted">50% chance it closes in</span>
+          <span className="text-td-muted">Likely close range (50%)</span>
           <span className="font-mono text-td-text">{usd(lo50)}–{usd(hi50)}</span>
         </li>
-        <li className="flex justify-between gap-2">
-          <span className="text-td-muted">80% chance it closes in</span>
-          <span className="font-mono text-td-text">{usd(data.close_low)}–{usd(data.close_high)}</span>
-        </li>
-        {data.opt_low80 != null && data.opt_high80 != null && (
+        {live && data.day_low != null && data.day_high != null && (
           <li className="flex justify-between gap-2">
-            <span className="text-td-muted">Options market 80%</span>
-            <span className="font-mono text-td-text">
-              {usd(data.opt_low80)}–{usd(data.opt_high80)}
-              {(data.blend?.ours_high80 ?? data.close_high) > (data.blend?.ours_low80 ?? data.close_low) && (
-                <span className="text-td-muted">
-                  {" "}· {((data.opt_high80 - data.opt_low80) / ((data.blend?.ours_high80 ?? data.close_high) - (data.blend?.ours_low80 ?? data.close_low))).toFixed(1)}× ours
-                </span>
-              )}
-            </span>
-          </li>
-        )}
-        {data.blend && (
-          <li className="flex justify-between gap-2">
-            <span className="text-td-muted">How this range is built</span>
-            <span className="font-mono text-td-text">
-              Blend: ours ±{data.blend.ours_pct.toFixed(1)}%, options ±{data.blend.opt_pct.toFixed(1)}%
-            </span>
-          </li>
-        )}
-        {data.opt_low80 != null && (
-          <li className="text-[12px] text-td-muted">
-            Options line: the range the options market is paying for, from the nearest-expiry at-the-money call + put
-            {data.opt_expiry ? ` (expires ${data.opt_expiry})` : ""}. Wider than ours usually means traders expect news.
+            <span className="text-td-muted">Today so far</span>
+            <span className="font-mono text-td-text">{usd(data.day_low)}–{usd(data.day_high)}</span>
           </li>
         )}
       </ul>
 
-      <div>
-        <div className="relative h-2 mt-1.5 rounded-full bg-td-bg">
-          <div
-            className="absolute h-2 rounded-full bg-td-accent/30"
-            style={{ left: pos(data.close_low), width: `calc(${pos(data.close_high)} - ${pos(data.close_low)})` }}
-          />
-          <div
-            className="absolute h-2 rounded-full bg-td-accent/60"
-            style={{ left: pos(lo50), width: `calc(${pos(hi50)} - ${pos(lo50)})` }}
-          />
-          <div className="absolute -top-1 h-4 w-0.5 bg-td-text" style={{ left: pos(spot) }} title={`Now ${usd(spot)}`} />
-        </div>
-        <p className="text-[12.5px] text-td-muted mt-1.5">
-          {live && data.p_close_green != null ? (
-            <>
-              Green close odds <span className="font-semibold text-td-text">{pct(data.p_close_green)}</span>
-              {data.day_low != null && data.day_high != null && <> · day so far {usd(data.day_low)}–{usd(data.day_high)}</>}
-            </>
-          ) : (
-            <>
-              {data.blend
-                ? "Sized by a blend of this stock's typical daily move and the options market's price for the day."
-                : `Sized by this stock's typical daily move (±${data.sigma_pct.toFixed(1)}%).`}{" "}
-              Before the open, up or down is close to a coin flip.
-            </>
-          )}
-        </p>
+      <div className="relative h-2 rounded-full bg-td-bg">
+        <div
+          className="absolute h-2 rounded-full bg-td-accent/30"
+          style={{ left: pos(data.close_low), width: `calc(${pos(data.close_high)} - ${pos(data.close_low)})` }}
+        />
+        <div
+          className="absolute h-2 rounded-full bg-td-accent/60"
+          style={{ left: pos(lo50), width: `calc(${pos(hi50)} - ${pos(lo50)})` }}
+        />
+        <div className="absolute -top-1 h-4 w-0.5 bg-td-text" style={{ left: pos(spot) }} title={`Now ${usd(spot)}`} />
       </div>
 
-      {data.ladder && data.ladder.length > 0 && (
-        <div className="text-[13px]">
-          <div className="grid grid-cols-3 gap-2 text-[12px] text-td-muted">
-            <span>Chance {live ? "for today's low / high" : when}</span>
-            <span className="text-right">Low reaches</span>
-            <span className="text-right">High reaches</span>
+      {ll && (
+        <div className="rounded-lg border border-td-accent/40 bg-td-accent/10 px-3 py-2 text-[13px] space-y-1">
+          <div className="flex justify-between gap-2">
+            <span className="font-semibold text-td-text">
+              {ll.soFar != null ? (ll.hi ? `Low so far ${usd(ll.soFar)} · next low` : "Today's low so far") : `Likely low ${live ? "today" : "next session"}`}
+            </span>
+            <span className="font-mono font-semibold text-td-accent">{usd(ll.hi ? ll.hi.dip : (ll.soFar as number))}</span>
           </div>
-          {dayLadder(data).map((r) => (
-            <div key={r.p} className="grid grid-cols-3 gap-2 font-mono">
-              <span className={`font-semibold ${oddsTone(r.p)}`}>{pct(r.p)}</span>
-              <span className={`text-right ${r.dipReached ? "text-td-muted" : "text-td-text"}`}>
-                {usd(r.dip)}
-                {r.dipReached ? (
-                  <span className="block text-[11px] text-td-muted">already reached</span>
-                ) : (
-                  r.close_below != null && <span className="block text-[11px] text-td-muted">closes below {pct(r.close_below)}</span>
-                )}
-              </span>
-              <span className={`text-right ${r.popReached ? "text-td-muted" : "text-td-text"}`}>
-                {usd(r.pop)}
-                {r.popReached ? (
-                  <span className="block text-[11px] text-td-muted">already reached</span>
-                ) : (
-                  r.close_above != null && <span className="block text-[11px] text-td-muted">closes above {pct(r.close_above)}</span>
-                )}
+          <p className="text-[12px] text-td-muted">
+            {ll.hi ? (
+              <>
+                {pct(ll.hi.p)} chance it trades there {when} ({ll.where})
+                {ll.mid && <> · deeper {usd(ll.mid.dip)} at {pct(ll.mid.p)}</>}
+              </>
+            ) : (
+              <>
+                Already traded there.
+                {data.p_new_low != null && <> {pct(data.p_new_low)} chance of a new low below it {when}</>}
+                {data.p_close_below_day != null && <> · {pct(data.p_close_below_day)} it closes below it</>}.
+              </>
+            )}
+          </p>
+          {high75 && (
+            <div className="flex justify-between gap-2">
+              <span className="font-semibold text-td-text">{high75.popReached ? "High so far" : `Likely high ${live ? "today" : "next session"}`}</span>
+              <span className="font-mono font-semibold text-td-text">
+                {usd(high75.pop)}
+                <span className="font-sans font-normal text-[12px] text-td-muted"> · {high75.popReached ? "already reached" : `${pct(high75.p)} chance`}</span>
               </span>
             </div>
-          ))}
-          <ul className="mt-2 space-y-1 text-[13px] text-td-text/90 leading-snug">
-            {live && data.day_low != null && data.day_high != null && (
-              <li><b>Today so far:</b> {usd(data.day_low)}–{usd(data.day_high)}. New lows or highs can only extend past these.</li>
-            )}
-            <li><b>What the odds mean:</b> the chance price trades there at any moment today, not where it closes.</li>
-            <li><b>Touch vs close:</b> a brief touch is about twice as likely as closing beyond the same level.</li>
-          </ul>
+          )}
         </div>
       )}
 
-      {near.length > 0 && (
-        <ul className="space-y-1.5">
-          {near.map((l) => (
-            <li key={`${l.label}-${l.price}`} className="flex items-center justify-between gap-2 text-[13px]">
-              <span className="text-td-muted">
-                {l.label} <span className="font-mono text-td-text">{usd(l.price)}</span>
-              </span>
-              <span className="text-right">
-                <span className={`block font-semibold ${oddsTone(l.p_reach)}`}>
-                  {l.touched ? `Traded there earlier · ${pct(l.p_reach)} chance it trades there again` : `${pct(l.p_reach)} chance it trades there ${when}`}
-                </span>
-                {l.p_close_beyond != null && (
-                  <span className="block text-[12px] text-td-muted">
-                    {pct(l.p_close_beyond)} chance it closes {l.side === "below" ? "below" : "above"}
-                  </span>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {far.length > 0 && (
-        <p className="text-[12.5px] text-td-muted">
-          Out of reach {live ? "today" : "next session"} (&lt;5%):{" "}
-          {far.map((l) => `${l.label.toLowerCase()} ${usd(l.price)}`).join(" · ")}
+      {stormy && (
+        <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-[13px] text-amber-200">
+          <b>Stormy market:</b> about 1 in 4 closes land outside the 80% range, in either direction.
         </p>
       )}
 
-      <ul className="space-y-1 text-[13px] text-td-text/90 leading-snug border-t border-td-line/60 pt-2">
-        {data.scorecard && (
-          <li>
-            <b>Track record:</b> last {data.scorecard.sessions} sessions, {data.scorecard.inside} closes landed inside the 80% range
-            ({data.scorecard.coverage_pct}%; target 80%).
-          </li>
-        )}
-        {trackedLine(data) && <li><b>Live record:</b> {trackedLine(data)}</li>}
-        {data.reach_calibration && (
-          <li>
-            <b>How the odds were checked:</b> {data.reach_calibration.cases.toLocaleString()} past cases ({data.reach_calibration.tickers} stocks,{" "}
-            {data.reach_calibration.sessions} sessions).
-          </li>
-        )}
-        <li><b>Keep in mind:</b> these are odds, not predictions. Ranges widen around earnings. This card doesn&apos;t change BUY/HOLD/SELL.</li>
-      </ul>
+      <button
+        type="button"
+        onClick={() => setShowMore((v) => !v)}
+        className="w-full text-left text-[13px] font-semibold text-td-accent"
+        aria-expanded={showMore}
+      >
+        {showMore ? "Hide detail ▲" : "More detail: 80% range, options view, odds table, track record ▼"}
+      </button>
 
-      {data.bounce_zone && <BounceZone z={data.bounce_zone} />}
-
-      {data.tracked?.history && data.tracked.history.length > 0 && (
-        <div className="text-[12px]">
-          <p className="text-td-muted mb-1">9:20 forecast vs actual (predicted → actual)</p>
-          <div className="grid grid-cols-[3.5rem_1fr_1fr_1fr] gap-x-2 text-td-muted">
-            <span>Day</span>
-            <span className="text-right">Open</span>
-            <span className="text-right">Low (75%)</span>
-            <span className="text-right">Close</span>
+      {showMore && (
+        <>
+          <div className="rounded-lg border border-td-line bg-td-surface/60 px-3 py-2 text-[13px] text-td-text">
+            <p className="text-[12px] font-semibold text-td-muted mb-0.5">In plain English</p>
+            <ul className="list-disc pl-4 space-y-0.5">
+              {plainSummary(data).map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
           </div>
-          {data.tracked.history.map((h) => (
-            <div key={h.date} className="grid grid-cols-[3.5rem_1fr_1fr_1fr] gap-x-2 font-mono">
-              <span className="text-td-muted">{h.date.slice(5)}</span>
-              <span className="text-right text-td-text">{pair(h.open_pred, h.open)}</span>
-              <span className="text-right text-td-text">{pair(h.low_pred, h.low)}</span>
-              <span className={`text-right ${h.in80 === false ? "text-td-warn" : "text-td-text"}`}>
-                {pair(h.close_pred, h.close)}
-                {h.in50 ? " ●" : h.in80 ? " ○" : h.in80 === false ? " ×" : ""}
-              </span>
+
+          {stormy && (
+            <p className="text-[12.5px] text-td-muted">
+              Since 2000, on stormy days the 80% range held about 77% of closes, with misses split evenly between big drops and big rebounds.
+            </p>
+          )}
+
+          <ul className="space-y-1 text-[13px]">
+            <li className="flex justify-between gap-2">
+              <span className="text-td-muted">80% chance it closes in</span>
+              <span className="font-mono text-td-text">{usd(data.close_low)}–{usd(data.close_high)}</span>
+            </li>
+            {data.opt_low80 != null && data.opt_high80 != null && (
+              <li className="flex justify-between gap-2">
+                <span className="text-td-muted">Options market 80%</span>
+                <span className="font-mono text-td-text">{usd(data.opt_low80)}–{usd(data.opt_high80)}</span>
+              </li>
+            )}
+            {data.blend && (
+              <li className="flex justify-between gap-2">
+                <span className="text-td-muted">How this range is built</span>
+                <span className="font-mono text-td-text">
+                  Blend: ours ±{data.blend.ours_pct.toFixed(1)}%, options ±{data.blend.opt_pct.toFixed(1)}%
+                </span>
+              </li>
+            )}
+            {data.opt_low80 != null && (
+              <li className="text-[12px] text-td-muted">
+                Options line: the range the options market is paying for, from the nearest-expiry at-the-money call + put
+                {data.opt_expiry ? ` (expires ${data.opt_expiry})` : ""}. Wider than ours usually means traders expect news.
+              </li>
+            )}
+            {!live && (
+              <li className="text-[12px] text-td-muted">
+                {data.blend
+                  ? "Sized by a blend of this stock's typical daily move and the options market's price for the day."
+                  : `Sized by this stock's typical daily move (±${data.sigma_pct.toFixed(1)}%).`}{" "}
+                Before the open, up or down is close to a coin flip.
+              </li>
+            )}
+          </ul>
+
+          {data.ladder && data.ladder.length > 0 && (
+            <div className="text-[13px]">
+              <div className="grid grid-cols-3 gap-2 text-[12px] text-td-muted">
+                <span>Chance {live ? "for today's low / high" : when}</span>
+                <span className="text-right">Low reaches</span>
+                <span className="text-right">High reaches</span>
+              </div>
+              {dayLadder(data).map((r) => (
+                <div key={r.p} className="grid grid-cols-3 gap-2 font-mono">
+                  <span className={`font-semibold ${oddsTone(r.p)}`}>{pct(r.p)}</span>
+                  <span className={`text-right ${r.dipReached ? "text-td-muted" : "text-td-text"}`}>
+                    {usd(r.dip)}
+                    {r.dipReached ? (
+                      <span className="block text-[11px] text-td-muted">already reached</span>
+                    ) : (
+                      r.close_below != null && <span className="block text-[11px] text-td-muted">closes below {pct(r.close_below)}</span>
+                    )}
+                  </span>
+                  <span className={`text-right ${r.popReached ? "text-td-muted" : "text-td-text"}`}>
+                    {usd(r.pop)}
+                    {r.popReached ? (
+                      <span className="block text-[11px] text-td-muted">already reached</span>
+                    ) : (
+                      r.close_above != null && <span className="block text-[11px] text-td-muted">closes above {pct(r.close_above)}</span>
+                    )}
+                  </span>
+                </div>
+              ))}
+              <ul className="mt-2 space-y-1 text-[13px] text-td-text/90 leading-snug">
+                <li><b>What the odds mean:</b> the chance price trades there at any moment today, not where it closes.</li>
+                <li><b>Touch vs close:</b> a brief touch is about twice as likely as closing beyond the same level.</li>
+              </ul>
             </div>
-          ))}
-          <p className="text-td-muted mt-1">● inside the 50% close range · ○ inside 80% · × outside</p>
-        </div>
+          )}
+
+          {near.length > 0 && (
+            <ul className="space-y-1.5">
+              {near.map((l) => (
+                <li key={`${l.label}-${l.price}`} className="flex items-center justify-between gap-2 text-[13px]">
+                  <span className="text-td-muted">
+                    {l.label} <span className="font-mono text-td-text">{usd(l.price)}</span>
+                  </span>
+                  <span className="text-right">
+                    <span className={`block font-semibold ${oddsTone(l.p_reach)}`}>
+                      {l.touched ? `Traded there earlier · ${pct(l.p_reach)} chance it trades there again` : `${pct(l.p_reach)} chance it trades there ${when}`}
+                    </span>
+                    {l.p_close_beyond != null && (
+                      <span className="block text-[12px] text-td-muted">
+                        {pct(l.p_close_beyond)} chance it closes {l.side === "below" ? "below" : "above"}
+                      </span>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {far.length > 0 && (
+            <p className="text-[12.5px] text-td-muted">
+              Out of reach {live ? "today" : "next session"} (&lt;5%):{" "}
+              {far.map((l) => `${l.label.toLowerCase()} ${usd(l.price)}`).join(" · ")}
+            </p>
+          )}
+
+          <ul className="space-y-1 text-[13px] text-td-text/90 leading-snug border-t border-td-line/60 pt-2">
+            {data.scorecard && (
+              <li>
+                <b>Track record:</b> last {data.scorecard.sessions} sessions, {data.scorecard.inside} closes landed inside the 80% range
+                ({data.scorecard.coverage_pct}%; target 80%).
+              </li>
+            )}
+            {trackedLine(data) && <li><b>Live record:</b> {trackedLine(data)}</li>}
+            {data.reach_calibration && (
+              <li>
+                <b>How the odds were checked:</b> {data.reach_calibration.cases.toLocaleString()} past cases ({data.reach_calibration.tickers} stocks,{" "}
+                {data.reach_calibration.sessions} sessions).
+              </li>
+            )}
+            <li><b>Keep in mind:</b> these are odds, not predictions. Ranges widen around earnings. This card doesn&apos;t change BUY/HOLD/SELL.</li>
+          </ul>
+
+          {data.bounce_zone && <BounceZone z={data.bounce_zone} />}
+
+          {data.tracked?.history && data.tracked.history.length > 0 && (
+            <div className="text-[12px]">
+              <p className="text-td-muted mb-1">9:20 forecast vs actual (predicted → actual)</p>
+              <div className="grid grid-cols-[3.5rem_1fr_1fr_1fr] gap-x-2 text-td-muted">
+                <span>Day</span>
+                <span className="text-right">Open</span>
+                <span className="text-right">Low (75%)</span>
+                <span className="text-right">Close</span>
+              </div>
+              {data.tracked.history.map((h) => (
+                <div key={h.date} className="grid grid-cols-[3.5rem_1fr_1fr_1fr] gap-x-2 font-mono">
+                  <span className="text-td-muted">{h.date.slice(5)}</span>
+                  <span className="text-right text-td-text">{pair(h.open_pred, h.open)}</span>
+                  <span className="text-right text-td-text">{pair(h.low_pred, h.low)}</span>
+                  <span className={`text-right ${h.in80 === false ? "text-td-warn" : "text-td-text"}`}>
+                    {pair(h.close_pred, h.close)}
+                    {h.in50 ? " ●" : h.in80 ? " ○" : h.in80 === false ? " ×" : ""}
+                  </span>
+                </div>
+              ))}
+              <p className="text-td-muted mt-1">● inside the 50% close range · ○ inside 80% · × outside</p>
+            </div>
+          )}
+        </>
       )}
     </section>
   );
