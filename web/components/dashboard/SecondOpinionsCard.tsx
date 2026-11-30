@@ -23,7 +23,35 @@ export interface SecondOpinion {
   detail?: string | null;
   thesis?: string[];
   risks?: string[];
+  buy_below?: number | null;
+  trim_above?: number | null;
+  events?: { date?: string | null; what: string }[];
+  risk_flags?: string[];
+  view_change?: string | null;
   url?: string | null;
+}
+
+export interface BuyBand {
+  band_low?: number | null;
+  band_high?: number | null;
+}
+
+function levelVsBand(level: number, band?: BuyBand | null): string | null {
+  const lo = band?.band_low, hi = band?.band_high;
+  if (!lo || !hi) return null;
+  const where = level < lo ? "below" : level > hi ? "above" : "inside";
+  return `Club add level $${level.toFixed(2)} is ${where} our buy band $${lo.toFixed(2)}–${hi.toFixed(2)}.`;
+}
+
+function clubExtras(o: SecondOpinion, band?: BuyBand | null): string[] {
+  const out: string[] = [];
+  if (o.buy_below) {
+    const cmp = levelVsBand(o.buy_below, band);
+    if (cmp) out.push(cmp);
+  }
+  if (o.risk_flags?.length) out.push(`Risks flagged: ${o.risk_flags.map((f) => f.replace(/_/g, " ")).join(", ")}.`);
+  if (o.events?.length) out.push(`Coming up: ${o.events.map((e) => (e.date ? `${e.date} ` : "") + e.what).join("; ")}.`);
+  return out;
 }
 
 export interface SecondOpinionsPayload {
@@ -55,9 +83,11 @@ const biasPill: Record<string, string> = {
 export function SecondOpinionsCard({
   data,
   actionStatus,
+  buyBand,
 }: {
   data?: SecondOpinionsPayload | null;
   actionStatus?: RetailActionStatus | null;
+  buyBand?: BuyBand | null;
 }) {
   const ops = data?.opinions ?? [];
   if (!ops.some((o) => o.available)) return null;
@@ -115,6 +145,10 @@ export function SecondOpinionsCard({
                   {o.thesis?.length ? (
                     <span className="mt-0.5 block text-[12px] text-td-text/80 leading-snug">{o.thesis[0]}</span>
                   ) : null}
+                  {o.key === "club" &&
+                    clubExtras(o, buyBand).map((line) => (
+                      <span key={line} className="mt-0.5 block text-[12px] text-td-text/80 leading-snug">{line}</span>
+                    ))}
                 </td>
                 <td className="py-1 text-right text-[13px] whitespace-nowrap">
                   {agrees == null ? "" : agrees ? (

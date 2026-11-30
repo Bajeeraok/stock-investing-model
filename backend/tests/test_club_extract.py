@@ -132,3 +132,25 @@ def test_extraction_status_unconfigured(monkeypatch):
 
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     assert extract_club_view_with_reason("t", "body") == (None, "unconfigured")
+
+
+def test_parse_levels_events_flags():
+    raw = json.dumps({"summary": "S", "tickers": {"NVDA": {
+        "buy_below": "$170", "trim_above": 210, "view_change": "Downgraded",
+        "events": [{"date": "2026-12-03", "what": "Investor day"}, {"date": "soon", "what": "Launch"}, {"what": ""}],
+        "risk_flags": ["regulatory", "made_up", "Regulatory", "guidance_cut"]}}})
+    v = parse_extraction(raw)["tickers"]["NVDA"]
+    assert v["buy_below"] == 170 and v["trim_above"] == 210 and v["view_change"] == "downgraded"
+    assert v["events"] == [{"date": "2026-12-03", "what": "Investor day"}, {"date": None, "what": "Launch"}]
+    assert v["risk_flags"] == ["regulatory", "guidance_cut"]
+
+
+def test_club_opinion_shows_levels(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_ROOT", str(tmp_path))
+    from signals import manual_catalysts as mc
+    from signals.second_opinions import club_opinion
+
+    mc.add_manual_article("NVDA", title="t", text="b", url="https://cnbc.com/y",
+                          club={"rating": 2, "buy_below": 170.0, "view_change": "under_review", "risk_flags": ["regulatory"]}, summary="s")
+    op = club_opinion("NVDA")
+    assert "would add ≤ $170.00" in op["detail"] and "thesis under review" in op["detail"] and op["risk_flags"] == ["regulatory"]

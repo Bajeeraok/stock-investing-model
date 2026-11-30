@@ -140,7 +140,7 @@ export function VerdictTab({ ctx }: { ctx: TabCtx }) {
   <ProtectModeCard data={detail.investor_summary?.protect_mode} />
   <PositionAdviceCard data={detail.position_advice} price={effectivePrice} />
   <TickerInvestorRules ticker={detail.ticker} valuationGate={ctx.tradingGates.find((g) => g.id === "valuation") ?? null} />
-  <SecondOpinionsCard data={detail.second_opinions} actionStatus={headerActionStatus} />
+  <SecondOpinionsCard data={detail.second_opinions} actionStatus={headerActionStatus} buyBand={(detail as any).position_advice?.buy} />
 
   {confidence && playbookStage3 && (
     <button

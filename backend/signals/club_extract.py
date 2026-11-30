@@ -22,6 +22,11 @@ MAX_TICKERS = 12
 MAX_INPUT_CHARS = 18_000
 _ACTIONS = {"bought", "initiated", "sold", "trimmed", "exited"}
 _STANCES = {"bullish", "neutral", "bearish"}
+RISK_FLAGS = (
+    "guidance_cut", "downgrade", "management_change", "regulatory", "legal",
+    "competition", "demand_slowdown", "margin_pressure", "accounting",
+)
+_VIEW_CHANGES = {"upgraded", "downgraded", "under_review"}
 
 SYSTEM = (
     "You extract facts from a CNBC Investing Club article for a private investing notebook. "
@@ -32,7 +37,12 @@ SYSTEM = (
     '"action": "bought"|"initiated"|"sold"|"trimmed"|"exited"|null (a trade the Club made in this article), '
     '"shares": integer|null, "trade_price": number|null, '
     '"stance": "bullish"|"neutral"|"bearish", '
-    '"thesis": [str] (<=3 short reasons the Club gives), "risks": [str] (<=2)}}}. '
+    '"thesis": [str] (<=3 short reasons the Club gives), "risks": [str] (<=2), '
+    '"buy_below": number|null (a price at or below which the Club says it would buy or add), '
+    '"trim_above": number|null (a price at or above which the Club says it would trim or sell), '
+    '"events": [{"date": "YYYY-MM-DD"|null, "what": str}] (<=2 upcoming events the article names, e.g. earnings, investor day, product launch), '
+    '"risk_flags": [str] (<=3, only from: guidance_cut, downgrade, management_change, regulatory, legal, competition, demand_slowdown, margin_pressure, accounting), '
+    '"view_change": "upgraded"|"downgraded"|"under_review"|null (the Club raised or cut its rating, or says its thesis is under review)}}}. '
     "Include only tickers the article actually discusses, uppercase US symbols."
 )
 
@@ -101,7 +111,22 @@ def _clean_entry(e: Any) -> dict[str, Any] | None:
         "stance": stance if stance in _STANCES else "neutral",
         "thesis": _strs(e.get("thesis"), 3),
         "risks": _strs(e.get("risks"), 2),
+        "buy_below": _num(e.get("buy_below")),
+        "trim_above": _num(e.get("trim_above")),
+        "events": _events(e.get("events")),
+        "risk_flags": [f for f in dict.fromkeys(str(x).strip().lower() for x in (e.get("risk_flags") or []) if isinstance(x, str)) if f in RISK_FLAGS][:3],
+        "view_change": vc if (vc := str(e.get("view_change") or "").lower()) in _VIEW_CHANGES else None,
     }
+
+
+def _events(v: Any) -> list[dict[str, Any]]:
+    out = []
+    for ev in v if isinstance(v, list) else []:
+        if not isinstance(ev, dict) or not str(ev.get("what") or "").strip():
+            continue
+        d = str(ev.get("date") or "").strip()
+        out.append({"date": d if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) else None, "what": str(ev["what"]).strip()[:120]})
+    return out[:2]
 
 
 def parse_extraction(raw: str) -> dict[str, Any] | None:

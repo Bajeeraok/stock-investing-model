@@ -13,6 +13,11 @@ interface ClubFields {
   shares?: number | null;
   trade_price?: number | null;
   stance?: string | null;
+  buy_below?: number | null;
+  trim_above?: number | null;
+  view_change?: string | null;
+  risk_flags?: string[];
+  events?: { date?: string | null; what: string }[];
 }
 interface IngestResult {
   tickers: string[];
@@ -34,6 +39,11 @@ function clubLine(sym: string, c: ClubFields): string {
   if (c.rating) bits.push(`rated ${RATING[c.rating] ?? c.rating}`);
   if (c.price_target) bits.push(`target $${c.price_target.toFixed(2)}`);
   if (c.action) bits.push(`${c.action}${c.shares ? ` ${c.shares} sh` : ""}${c.trade_price ? ` @ $${c.trade_price.toFixed(2)}` : ""}`);
+  if (c.buy_below) bits.push(`would add ≤ $${c.buy_below.toFixed(2)}`);
+  if (c.trim_above) bits.push(`would trim ≥ $${c.trim_above.toFixed(2)}`);
+  if (c.view_change) bits.push(c.view_change === "under_review" ? "thesis under review" : c.view_change === "downgraded" ? "rating cut" : "rating raised");
+  if (c.risk_flags?.length) bits.push(`risks: ${c.risk_flags.map((f) => f.replace(/_/g, " ")).join(", ")}`);
+  if (c.events?.length) bits.push(`coming up: ${c.events.map((e) => (e.date ? `${e.date} ` : "") + e.what).join("; ")}`);
   if (c.stance) bits.push(c.stance);
   return bits.join(" · ");
 }

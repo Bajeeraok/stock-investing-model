@@ -371,6 +371,12 @@ def club_opinion(ticker: str) -> dict[str, Any] | None:
         bits.append(f"PT ${v['price_target']:,.0f}")
     if v.get("action"):
         bits.append(v["action"] + (f" @ ${v['trade_price']:,.2f}" if v.get("trade_price") else ""))
+    if v.get("buy_below"):
+        bits.append(f"would add ≤ ${v['buy_below']:,.2f}")
+    if v.get("trim_above"):
+        bits.append(f"would trim ≥ ${v['trim_above']:,.2f}")
+    if v.get("view_change"):
+        bits.append({"upgraded": "rating raised", "downgraded": "rating cut", "under_review": "thesis under review"}[v["view_change"]])
     as_of = str(v.get("as_of") or "")[:10]
     return {
         "key": "club",
@@ -382,6 +388,11 @@ def club_opinion(ticker: str) -> dict[str, Any] | None:
         "detail": " · ".join(bits) or None,
         "thesis": v.get("thesis") or [],
         "risks": v.get("risks") or [],
+        "buy_below": v.get("buy_below"),
+        "trim_above": v.get("trim_above"),
+        "events": v.get("events") or [],
+        "risk_flags": v.get("risk_flags") or [],
+        "view_change": v.get("view_change"),
         "url": v.get("url"),
     }
 
