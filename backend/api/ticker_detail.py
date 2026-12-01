@@ -1869,6 +1869,12 @@ def _build_investor_summary(
                 long_spot.get("active_tier_id") or long_spot.get("tier_id") or long_spot.get("next_add_tier_id")
             )
             owner_required_mos = required_mos_pct(tranche_idx, out.get("regime_bull_pct"))
+            try:
+                from signals.entry_tier_cache import record as _record_tranche
+
+                _record_tranche(ticker, tranche_idx, _safe_float(current_price))
+            except Exception:
+                pass
 
             def _band(h: dict) -> dict | None:
                 ez = h.get("entry_zone") if isinstance(h, dict) else None

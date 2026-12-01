@@ -198,3 +198,29 @@ def test_owner_band_above_max_add():
     assert "owner_band_above_max_add" in _rules(audit_ticker_detail(d))
     d["investor_summary"]["horizons"]["long"]["entry_zone"]["max_add"] = 95.0
     assert "owner_band_above_max_add" not in _rules(audit_ticker_detail(d))
+
+
+def _val_finding(row_price, list_detail, page_detail):
+    d = _detail()
+    d["investor_summary"]["retail_action"]["gates"][0]["detail"] = page_detail
+    row = {"ticker": "TEST", "current_price": row_price,
+           "retail_status": {"gates": [{"id": "valuation", "pass": False, "detail": list_detail}]}}
+    return next(f for f in audit_ticker_detail(d, row) if f["rule"] == "list_vs_detail_valuation_gate")
+
+
+def test_valuation_gate_mismatch_is_error_at_same_price():
+    f = _val_finding(100.0, "Partial MOS (17.0% below LT band — need 20.0% for full entry, T2)",
+                     "Sufficient MOS (17.3% below fair value vs 14.5% required, T1)")
+    assert f["severity"] == "error"
+
+
+def test_valuation_gate_mismatch_is_info_when_prices_differ():
+    f = _val_finding(90.0, "Partial MOS (10.3% below LT band — need 14.5% required, T1)",
+                     "Sufficient MOS (18.9% below fair value vs 14.5% required, T1)")
+    assert f["severity"] == "info" and "priced at" in f["message"]
+
+
+def test_valuation_gate_mismatch_is_info_when_both_at_bar():
+    f = _val_finding(100.0, "Partial MOS (14.2% below LT band — need 14.5% required, T1)",
+                     "Sufficient MOS (14.6% below fair value vs 14.5% required, T1)")
+    assert f["severity"] == "info"

@@ -1790,13 +1790,18 @@ def enrich_dashboard_signal_row(
         low_52w=row.get("low_52w"),
     )
     # List view uses LT band proxy — override valuation detail when no FV.
-    # No entry-tier context here, so approximate the ticker page's tranche: T1 (MA200 zone,
+    # Use the tranche the ticker page last resolved (signals/entry_tier_cache); without one, approximate it: T1 (MA200 zone,
     # ±5% of MA200) while price is inside it, the next rung once price is above it. Otherwise
     # the list shows "all gates clear" for names the ticker page holds to the T2 bar.
     list_tranche = 0
     try:
+        from signals.entry_tier_cache import lookup as _page_tranche
+
+        page_tranche = _page_tranche(str(row.get("ticker") or ""), float(cp) if cp is not None else None)
         ma200 = float(row.get("ma200") or 0)
-        if cp is not None and ma200 > 0 and float(cp) > ma200 * 1.05:
+        if page_tranche is not None:
+            list_tranche = page_tranche
+        elif cp is not None and ma200 > 0 and float(cp) > ma200 * 1.05:
             list_tranche = 1
     except (TypeError, ValueError):
         pass

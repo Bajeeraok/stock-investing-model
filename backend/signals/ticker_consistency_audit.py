@@ -7,6 +7,8 @@ deterministic so the same bug is caught every run; new bugs become new rules.
 
 from __future__ import annotations
 
+import re
+
 import json
 import os
 import logging
@@ -478,9 +480,26 @@ def rule_fair_value(d: dict, c: _Collector, row: dict | None) -> None:
                if isinstance(g, dict) and g.get("id") == "valuation"), None)
     dg = next((g for g in (_retail(d).get("gates") or []) if isinstance(g, dict) and g.get("id") == "valuation"), None)
     if lg and dg and bool(lg.get("pass")) != bool(dg.get("pass")):
-        c.add("list_vs_detail_valuation_gate", "error",
-              f"Valuation gate: Signals list {'passes' if lg.get('pass') else 'fails'}, "
-              f"page {'passes' if dg.get('pass') else 'fails'}", list=lg.get("detail"), detail=dg.get("detail"))
+        msg = (f"Valuation gate: Signals list {'passes' if lg.get('pass') else 'fails'}, "
+               f"page {'passes' if dg.get('pass') else 'fails'}")
+        rp = _f(row.get("current_price") or row.get("price") or row.get("close"))
+        sev = "error"
+        if p and rp and abs(_pct(rp, p)) > GATE_PRICE_GAP_PCT:
+            sev, msg = "info", msg + f" (list priced at ${rp:.2f}, page at ${p:.2f})"
+        elif all(_near_bar(g.get("detail")) for g in (lg, dg)):
+            sev, msg = "info", msg + f" (both within {GATE_BORDER_PTS} pts of the bar)"
+        c.add("list_vs_detail_valuation_gate", sev, msg, list=lg.get("detail"), detail=dg.get("detail"))
+
+
+GATE_PRICE_GAP_PCT = 3.0
+GATE_BORDER_PTS = 0.5
+_MOS_RE = re.compile(r"([\d.]+)% below .*?(?:vs |need )([\d.]+)%")
+
+
+def _near_bar(text: object) -> bool:
+    """True when a valuation-gate detail's MOS is within GATE_BORDER_PTS of its required MOS."""
+    m = _MOS_RE.search(str(text or ""))
+    return bool(m) and abs(float(m.group(1)) - float(m.group(2))) <= GATE_BORDER_PTS
 
 
 FV_JUMP_PCT = 15.0
