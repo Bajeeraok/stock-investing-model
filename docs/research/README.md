@@ -27,6 +27,8 @@ Revisit — what would make us look again (e.g. 30+ days of live tracking).
 
 | Date | Finding | Status |
 |---|---|---|
+| 2026-11-30 | [Loss control: stops, earnings, market filters, sizing](findings/2026-11-30-loss-control.md) | Tested, not shipped |
+| 2026-11-30 | [Analyst rating changes and SEC 8-K items](findings/2026-11-30-analyst-8k-events.md) | Tested, not shipped |
 | 2026-11-18 | [Widening the day range when VIX jumps](findings/2026-11-18-vix-day-range.md) | Tested, not shipped |
 | 2026-11-18 | [Options-implied day range vs our EWMA range](findings/2026-11-18-options-range-backtest.md) | Passes bar (10 tickers), not shipped |
 | 2026-11-20 | [Day range in falling markets (storm widening, fast σ, skew)](findings/2026-11-20-storm-day-range.md) | Tested, not shipped |
