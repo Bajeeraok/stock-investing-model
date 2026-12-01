@@ -364,10 +364,10 @@ export function BestSetupsPanel({
       {m.next_up.length > 0 && (
         <details className="group rounded-xl border border-slate-700/60 bg-slate-800/20 px-3 py-2">
           <summary className="cursor-pointer list-none text-[13px] font-semibold text-amber-200">
-            Near misses ({Math.min(m.next_up.length, 3)}) · blocked by one rule <span className="text-slate-400 group-open:hidden">› show</span>
+            Near misses ({Math.min(m.next_up.length, 3)}) · closest to qualifying <span className="text-slate-400 group-open:hidden">› show</span>
           </summary>
           <p className="mt-1 mb-2 text-[12px] text-slate-400 leading-snug">
-            These pass every rule except the red one. Tap for the ticker page.
+            Highest edge among names that don&apos;t qualify yet. Red shows what blocks each; grey lists the entry gates failing. Tap for the ticker page.
           </p>
           <div className="space-y-1.5">
             {m.next_up.slice(0, 3).map((r) => <NearMissLine key={r.ticker} r={r} onTickerClick={onTickerClick} />)}
