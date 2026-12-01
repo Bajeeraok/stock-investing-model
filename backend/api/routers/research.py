@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 logger = logging.getLogger("api.research")
@@ -229,3 +229,71 @@ def rule_hits(ticker: Optional[str] = None):
     fc = _fc()
     h = _hits([ticker] if ticker else None, fc=fc)
     return {"as_of": str(fc.p.close.index[-1].date()), "hits": h}
+
+
+# ── Private research data archive (e.g. licensed Polygon option bars) ─────────────────────
+# Stored on the DATA_ROOT volume, never in the public git repo. Every call needs the
+# ARTICLE_INGEST_SECRET in the X-Archive-Secret header; with no secret configured it is closed.
+_ARCHIVE_NAME_RE = __import__("re").compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$")
+
+
+def _archive_dir():
+    from config_loader import get_data_root
+
+    d = get_data_root() / "research_archive"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _archive_auth(given: str | None) -> None:
+    import hmac
+    import os
+
+    secret = (os.getenv("ARTICLE_INGEST_SECRET") or "").strip()
+    if not secret or not hmac.compare_digest(str(given or "").strip(), secret):
+        raise HTTPException(status_code=403, detail="Invalid or missing secret")
+
+
+def _archive_path(name: str):
+    if not _ARCHIVE_NAME_RE.match(name or "") or ".." in name:
+        raise HTTPException(status_code=400, detail="Bad archive name")
+    return _archive_dir() / name
+
+
+@router.get("/research/archive")
+def archive_list(x_archive_secret: str | None = Header(None)) -> dict:
+    _archive_auth(x_archive_secret)
+    files = sorted(p for p in _archive_dir().iterdir() if p.is_file() and not p.name.endswith(".part"))
+    return {"files": [{"name": p.name, "size_bytes": p.stat().st_size} for p in files]}
+
+
+@router.put("/research/archive/{name}")
+async def archive_put(name: str, request: Request, x_archive_secret: str | None = Header(None)) -> dict:
+    _archive_auth(x_archive_secret)
+    import hashlib
+
+    dest = _archive_path(name)
+    tmp = dest.with_name(dest.name + ".part")
+    h, size = hashlib.sha256(), 0
+    with tmp.open("wb") as f:
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > 2 * 1024**3:
+                f.close()
+                tmp.unlink(missing_ok=True)
+                raise HTTPException(status_code=413, detail="Archive over 2 GB")
+            h.update(chunk)
+            f.write(chunk)
+    tmp.replace(dest)
+    return {"name": dest.name, "size_bytes": size, "sha256": h.hexdigest()}
+
+
+@router.get("/research/archive/{name}")
+def archive_get(name: str, x_archive_secret: str | None = Header(None)):
+    _archive_auth(x_archive_secret)
+    from fastapi.responses import FileResponse
+
+    p = _archive_path(name)
+    if not p.is_file():
+        raise HTTPException(status_code=404, detail="No such archive")
+    return FileResponse(p, filename=p.name, media_type="application/octet-stream")
