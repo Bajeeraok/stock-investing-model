@@ -222,3 +222,20 @@ def test_recheck_marks_dropped_pick_and_apply_live():
     assert rows["BBB"]["live"]["qualified"] is False and out["live_checked_at"]
     assert "live" not in report["modes"]["swing"]["picks"][0]
     assert apply_live(report, {**live, "as_of": "2026-11-06"}) is report
+
+
+def test_owner_short_history_blocks_and_edge_is_shrunk():
+    from signals.best_setups import setup_row as sr
+
+    def owner(yrs):
+        d = _detail(price=84.0)
+        d["investor_summary"]["horizons"]["long"]["entry_zone"]["levels"] = [
+            {"role": "entry", "price": 85.0, "target_first_pct": 70, "stop_first_pct": 20,
+             "touch_history_years": yrs}]
+        return sr(d, "owner")
+
+    r = owner(2.0)
+    assert r["edge_pct"] is None and "under 3y of history" in r["blockers"]
+    r = owner(10.0)
+    assert r["edge_raw_pct"] > 0 and r["edge_pct"] == round(r["edge_raw_pct"] * 0.5, 2)
+    assert "under 3y of history" not in r["blockers"]

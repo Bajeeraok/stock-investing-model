@@ -310,6 +310,7 @@ export function BestSetupsPanel({
 
       <p className="text-[13px] leading-relaxed rounded-md border-l-2 border-sky-400/60 bg-sky-500/5 px-3 py-2 text-slate-300">
         Ranked by <b className="text-sky-300">edge</b> = past target-first % × room to target − past stop-first % × room to stop, from the band middle.
+        {mode === "owner" ? " Owner edges are halved, since past 12-month targets delivered about half the shown edge, and need 3+ years of trading." : ""}
         Listed only when entry is allowed, chance ≥ 40%, R:R ≥ {MIN_RR[mode]}, and price is in or within 3% of the band. Chance = this stock&apos;s past odds of the model&apos;s +N% move
         {modelProven ? ", capped by the model's %." : ". The model % is shown but not used until it proves itself (More → Model check)."}
       </p>

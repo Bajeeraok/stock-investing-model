@@ -43,3 +43,16 @@ def test_error_alert_names_tickers():
     title, msg = a.error_alert_text(rep)
     assert "2 errors on 2 tickers" in title and "AAPL, NVDA" in msg and "MSFT" not in msg
     assert a.error_alert_text({"findings": []}) is None
+
+
+def test_jump_from_street_target_or_method_change_is_info():
+    def d(fv, street, method="forward_pe"):
+        x = _detail(fv)
+        x["investor_summary"]["fair_value_metadata"].update(street_anchor_usd=street, method_used=method)
+        return a.fair_value_inputs(x)
+
+    out = a.fair_value_jumps({"BE": d(214.56, 250.0)}, {"BE": d(260.45, 298.0)})
+    assert out[0]["severity"] == "info" and "street target" in out[0]["message"]
+    out = a.fair_value_jumps({"BE": d(214.56, 298.0, "peg")}, {"BE": d(260.45, 298.0)})
+    assert out[0]["severity"] == "info" and "method" in out[0]["message"]
+    assert a.fair_value_jumps({"BE": d(214.56, 298.0)}, {"BE": d(260.45, 298.0)})[0]["severity"] == "error"

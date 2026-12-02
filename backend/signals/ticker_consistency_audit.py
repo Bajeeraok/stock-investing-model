@@ -512,7 +512,9 @@ def fair_value_inputs(detail: dict) -> dict | None:
     if not fv or fv <= 0:
         return None
     meta = inv.get("fair_value_metadata") or {}
-    return {"fv": fv, "ttm_eps": _f(meta.get("ttm_eps")), "forward_eps": _f(meta.get("forward_eps"))}
+    return {"fv": fv, "ttm_eps": _f(meta.get("ttm_eps")), "forward_eps": _f(meta.get("forward_eps")),
+            "street": _f(meta.get("street_anchor_usd") or meta.get("fv_street_anchor_usd")),
+            "method": str(meta.get("method_used") or "") or None}
 
 
 def fair_value_jumps(prev: dict, cur: dict) -> list[dict[str, Any]]:
@@ -529,10 +531,20 @@ def fair_value_jumps(prev: dict, cur: dict) -> list[dict[str, Any]]:
             c.get(k) is not None and p.get(k) and abs(_pct(c[k], p[k])) > FV_EPS_CHANGE_PCT
             for k in ("ttm_eps", "forward_eps")
         )
-        if not eps_moved:
-            out.append({"ticker": t, "rule": "fair_value_jump", "severity": "error",
-                        "message": f"Fair value ${p['fv']:.2f} -> ${c['fv']:.2f} ({move:+.0f}%) with no EPS change",
-                        "values": {"prev": p["fv"], "now": c["fv"], "move_pct": round(move, 1)}})
+        if eps_moved:
+            continue
+        street_moved = bool(c.get("street") and p.get("street")
+                            and abs(_pct(c["street"], p["street"])) > FV_EPS_CHANGE_PCT)
+        method_moved = bool(c.get("method") and p.get("method") and c["method"] != p["method"])
+        msg = f"Fair value ${p['fv']:.2f} -> ${c['fv']:.2f} ({move:+.0f}%) with no EPS change"
+        sev = "error"
+        if street_moved:
+            sev, msg = "info", msg + f"; street target ${p['street']:.2f} -> ${c['street']:.2f}"
+        elif method_moved:
+            sev, msg = "info", msg + f"; method {p['method']} -> {c['method']}"
+        out.append({"ticker": t, "rule": "fair_value_jump", "severity": sev, "message": msg,
+                    "values": {"prev": p["fv"], "now": c["fv"], "move_pct": round(move, 1),
+                               "street_prev": p.get("street"), "street_now": c.get("street")}})
     return out
 
 

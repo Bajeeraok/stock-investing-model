@@ -22,6 +22,11 @@ NEAR_BAND_PCT = 3.0
 # Owner adds never sit above the max add (band top); only Swing gets the near-band allowance.
 NEAR_BAND_PCT_BY_MODE = {"swing": NEAR_BAND_PCT, "owner": 0.0}
 MIN_CHANCE = 40.0
+# Owner (12-month) first-touch odds: a 2012–25 point-in-time check on 118 scanned names found
+# stocks with under ~3 years of trading get odds from one run-up, and positive edges realised
+# about half of what history promised (docs/research/findings/2026-12-02-owner-edge-calibration.md).
+MIN_HISTORY_YEARS_BY_MODE = {"owner": 3.0}
+EDGE_SHRINK_BY_MODE = {"owner": 0.5}
 ODDS_GAP_PTS = 30.0
 TOP_N = 10
 NEXT_UP_N = 8
@@ -93,7 +98,15 @@ def setup_row(detail: dict, mode: str, model_ok: bool = False) -> dict | None:
     # Edge uses this plan's past first-touch odds (target vs stop) — the model's chance is for a
     # smaller +N% move, so applying it to the full target would overstate the payoff.
     tf, sf = _f(lvl.get("target_first_pct")), _f(lvl.get("stop_first_pct"))
-    edge = None if tf is None or sf is None else (tf / 100.0) * tgt_pct - (sf / 100.0) * stop_pct
+    yrs = _f(lvl.get("touch_history_years"))
+    min_yrs = MIN_HISTORY_YEARS_BY_MODE.get(mode)
+    short_history = bool(min_yrs and yrs is not None and yrs < min_yrs)
+    if short_history:
+        tf = sf = None
+    edge_raw = None if tf is None or sf is None else (tf / 100.0) * tgt_pct - (sf / 100.0) * stop_pct
+    edge = edge_raw
+    if edge is not None and edge > 0:
+        edge *= EDGE_SHRINK_BY_MODE.get(mode, 1.0)
     rr = _f(h.get("risk_reward_from_entry"))
     status, gp, gt = _entry_status(inv.get("retail_action") or {}, mode)
     gap = _band_gap_pct(h, price)
@@ -108,7 +121,9 @@ def setup_row(detail: dict, mode: str, model_ok: bool = False) -> dict | None:
         blockers.append(f"R:R under {cfg['min_rr']:.1f}")
     if gap is None or gap > NEAR_BAND_PCT_BY_MODE.get(mode, NEAR_BAND_PCT):
         blockers.append("price above band")
-    if edge is None:
+    if short_history:
+        blockers.append(f"under {min_yrs:.0f}y of history")
+    elif edge is None:
         blockers.append("no past odds")
     hp = _f(h.get("hist_prob_similar"))
     hist_basis = "similar" if hp is not None else None
@@ -149,6 +164,8 @@ def setup_row(detail: dict, mode: str, model_ok: bool = False) -> dict | None:
         "chance": None if chance is None else round(chance),
         "odds_gap": bool(p is not None and hp is not None and p - hp >= ODDS_GAP_PTS),
         "edge_pct": None if edge is None else round(edge, 2),
+        "edge_raw_pct": None if edge_raw is None else round(edge_raw, 2),
+        "history_years": yrs,
         "target_first_pct": lvl.get("target_first_pct"),
         "stop_first_pct": lvl.get("stop_first_pct"),
         "duration": h.get("duration"),
