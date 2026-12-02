@@ -130,9 +130,12 @@ def compute(ticker: str, as_of: Any = None) -> dict:
         from signals.alpha.fundamental_factors import fetch_companyfacts, load_cik_map, parse_companyfacts
         from signals.fetcher import fetch_ohlcv, fetch_ohlcv_with_volume
 
+        from signals.edgar_insider import USER_AGENT
+
+        ua = os.getenv("SEC_USER_AGENT") or USER_AGENT
         cd = _cache_dir()
-        cik = load_cik_map(cd).get(t)
-        facts = fetch_companyfacts(cik, cd) if cik else None
+        cik = load_cik_map(cd, ua).get(t)
+        facts = fetch_companyfacts(cik, cd, ua) if cik else None
         if not facts:
             res["reason"] = "no SEC filings (ETF, fund or non-US filer)"
         else:
@@ -148,7 +151,8 @@ def compute(ticker: str, as_of: Any = None) -> dict:
     except Exception as e:
         logger.warning("[business_signs] %s: %s", t, e)
         res["reason"] = "unavailable"
-    _CACHE[t] = (time.time(), res)
+    if res.get("reason") != "unavailable":
+        _CACHE[t] = (time.time(), res)
     return res
 
 
