@@ -19,6 +19,12 @@ watchlist:
   - AVGO
   - BLK
   - BABA
+  - MU
+  - SNDK
+  - GS
+  - SPCX
+  - INTC
+  - IREN
 
 # Guest / pre-login default universe (merged into dashboard signals).
 # Keeps the app useful before auth; does not replace user portfolio when linked.

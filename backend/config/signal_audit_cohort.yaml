@@ -24,6 +24,7 @@ categories:
     - PLTR
     - PANW
     - CRWD
+    - ANET
 
   large_cap_non_tech:
     - JPM
@@ -46,13 +47,20 @@ categories:
     - HD
     - MCD
     - NKE
+    - WFC
+    - MS
+    - C
+    - SCHW
+    - AXP
+    - CAT
+    - PG
 
   mid_cap_growth:
     - IREN
     - TEM
-    - SOUN
+    # - SOUN  # removed: under $100M/day traded (swapped for liquid large caps)
     - IONQ
-    - RXRX
+    # - RXRX  # removed: under $100M/day traded (swapped for liquid large caps)
     - BE
     - NBIS
     - CRWV
@@ -63,10 +71,10 @@ categories:
     - SOFI
     - AFRM
     - PATH
-    - AI
-    - BBAI
+    # - AI  # removed: under $100M/day traded (swapped for liquid large caps)
+    # - BBAI  # removed: under $100M/day traded (swapped for liquid large caps)
     # - SMAR  # removed: taken private (Jan 2025) — no longer trades
-    - GTLB
+    # - GTLB  # removed: under $100M/day traded (swapped for liquid large caps)
     - COIN
 
   etfs:
@@ -103,7 +111,7 @@ categories:
     - SOLV
     # - LCID  # removed: under $50M/day traded (watchlist cleanup)
     - RIVN
-    - PLUG
+    # - PLUG  # removed: under $100M/day traded (swapped for liquid large caps)
     # - NKLA  # removed: bankrupt / delisted — fetch fails
     # - SAVA  # removed: fetch fails — removed until data source recovers
     # - DJT  # removed: under $50M/day traded (watchlist cleanup)
