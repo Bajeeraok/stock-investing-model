@@ -29,6 +29,8 @@ export interface ReportCard {
     right_20d: boolean | null;
   }[];
   weekly_draft: string | null;
+  last_week?: { from: string; to: string; horizon_days: number;
+    groups: { group: string; calls: number; tickers: number; avg_return_pct: number; vs_spy_pts: number | null; went_our_way_pct: number }[] } | null;
   method: string;
 }
 
@@ -53,6 +55,31 @@ export function ReportCardPanel({ data }: { data?: ReportCard | null }) {
           Publish checklist {met}/{data.publish_checks.length}
         </span>
       </div>
+      {data.last_week && data.last_week.groups.length > 0 && (
+        <div className="rounded border border-slate-700 px-3 py-2">
+          <p className="text-[13px] font-semibold text-slate-200">
+            Last week: said vs happened ({data.last_week.from} to {data.last_week.to}, {data.last_week.horizon_days} trading days later)
+          </p>
+          <table className="mt-1 w-full text-[13px] tabular-nums">
+            <thead className="text-slate-500"><tr>
+              <th className="text-left font-normal">Call</th><th className="text-right font-normal">Calls</th>
+              <th className="text-right font-normal">Stock</th><th className="text-right font-normal">vs SPY</th>
+              <th className="text-right font-normal">Went our way</th></tr></thead>
+            <tbody>
+              {data.last_week.groups.map((g) => (
+                <tr key={g.group} className="border-t border-slate-800">
+                  <td className="py-0.5 text-slate-300">{g.group}</td>
+                  <td className="text-right text-slate-400">{g.calls}</td>
+                  <td className={clsx("text-right", tone(g.avg_return_pct))}>{pct(g.avg_return_pct)}</td>
+                  <td className={clsx("text-right", tone(g.vs_spy_pts))}>{g.vs_spy_pts == null ? "—" : `${g.vs_spy_pts >= 0 ? "+" : ""}${g.vs_spy_pts.toFixed(2)} pts`}</td>
+                  <td className="text-right text-slate-300">{g.went_our_way_pct}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-1 text-[12px] text-slate-500">Went our way = BUY/HOLD names rose, TRIM names fell. One week is noise; the 20-day numbers below are the real test.</p>
+        </div>
+      )}
       <div className="grid gap-2 sm:grid-cols-3 text-[13px] tabular-nums">
         <div className="rounded border border-slate-700 px-2 py-1.5">
           <p className="text-slate-500">20-day edge vs holding (after costs)</p>

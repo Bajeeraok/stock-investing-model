@@ -163,11 +163,41 @@ def build_report_card(
         "ready_to_publish": all(c["ok"] for c in checks),
         "calls": calls,
         "weekly_draft": weekly_draft(version, r1, edge, checks),
+        "last_week": last_week(records, version),
         "method": (
             f"Edge = model position (full, or half on TRIM/REDUCE) minus holding the same stock over {HORIZON} trading "
             f"days, minus {cost_pct:.2f}% per call that changes exposure. Uncertainty is over trading days, not calls."
         ),
     }
+
+
+WEEK_GROUPS = (
+    ("BUY (all gates passed)", lambda r: r.get("entry_mode") == "full_go"),
+    ("HOLD / ADD", lambda r: _exposure(r.get("our_signal")) == 1.0 and r.get("entry_mode") != "full_go"),
+    ("TRIM / REDUCE / SELL", lambda r: _exposure(r.get("our_signal")) != 1.0),
+)
+
+
+def last_week(records: list[dict[str, Any]], version: str, horizon: int = 5) -> dict[str, Any] | None:
+    """Said vs happened for the latest 5 trading days whose 5-day outcome is complete (current model only)."""
+    done = [r for r in records if _ok(r, version, horizon)]
+    if not done:
+        return None
+    dates = sorted({str(r["as_of_date"]) for r in done})[-5:]
+    week = [r for r in done if str(r["as_of_date"]) in dates]
+    rows = []
+    for label, fn in WEEK_GROUPS:
+        g = [r for r in week if fn(r)]
+        if not g:
+            continue
+        ret = [float(r["actual_return_pct"]) for r in g]
+        xs = [float(r["actual_return_pct"]) - float(r["benchmark_return_pct"]) for r in g if r.get("benchmark_return_pct") is not None]
+        good = [(x < 0) if "TRIM" in label else (x > 0) for x in ret]
+        rows.append({"group": label, "calls": len(g), "tickers": len({str(r.get("ticker")).upper() for r in g}),
+                     "avg_return_pct": round(sum(ret) / len(ret), 2),
+                     "vs_spy_pts": round(sum(xs) / len(xs), 2) if xs else None,
+                     "went_our_way_pct": round(100 * sum(good) / len(good), 1)})
+    return {"from": dates[0], "to": dates[-1], "horizon_days": horizon, "groups": rows}
 
 
 def weekly_draft(version: str, r1: list[dict], edge: dict, checks: list[dict]) -> str | None:

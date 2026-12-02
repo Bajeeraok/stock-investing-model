@@ -32,3 +32,20 @@ def test_weekly_draft_mentions_trims():
     recs = [_rec("2026-10-01", "AAA", "CONSIDER TRIM", -2, h=1), _rec("2026-10-01", "BBB", "HOLD", 1, h=1)]
     draft = build_report_card(recs, "2026.10.2")["weekly_draft"]
     assert "Trim calls: AAA" in draft and "not investment advice" in draft
+
+
+def test_last_week_groups_current_model_5d():
+    from signals.report_card import last_week
+    recs = [
+        {"horizon_days": 5, "model_version": "v1", "forward_status": "complete", "as_of_date": "2026-11-20",
+         "ticker": "A", "our_signal": "HOLD", "entry_mode": "full_go", "actual_return_pct": 2.0, "benchmark_return_pct": 1.0},
+        {"horizon_days": 5, "model_version": "v1", "forward_status": "complete", "as_of_date": "2026-11-20",
+         "ticker": "B", "our_signal": "CONSIDER TRIM", "entry_mode": "hard_lock", "actual_return_pct": -3.0, "benchmark_return_pct": 1.0},
+        {"horizon_days": 5, "model_version": "old", "forward_status": "complete", "as_of_date": "2026-11-20",
+         "ticker": "C", "our_signal": "HOLD", "actual_return_pct": 9.0, "benchmark_return_pct": 1.0},
+    ]
+    lw = last_week(recs, "v1")
+    g = {x["group"]: x for x in lw["groups"]}
+    assert g["BUY (all gates passed)"]["vs_spy_pts"] == 1.0 and g["BUY (all gates passed)"]["went_our_way_pct"] == 100.0
+    assert g["TRIM / REDUCE / SELL"]["went_our_way_pct"] == 100.0
+    assert "HOLD / ADD" not in g
