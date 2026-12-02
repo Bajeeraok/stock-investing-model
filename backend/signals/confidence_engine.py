@@ -540,6 +540,15 @@ class ConfidenceEngine:
 
                 ml_horizons = predict_all_horizons(ticker, df, config=config)
                 ml_horizons = apply_calibration_to_ml_horizons(ml_horizons, config)
+                try:
+                    from signals.model_odds_check import load_model_check, verdict
+
+                    by_model = (load_model_check() or {}).get("by_model") or {}
+                    for k, h in (ml_horizons or {}).items():
+                        if isinstance(h, dict):
+                            h["odds_verdict"] = verdict(((by_model.get(k) or {}).get("current")))
+                except Exception:
+                    pass
                 # Use short-term probability as the layer score
                 short = ml_horizons.get("short", {})
                 lgbm_prob = short.get("prob")

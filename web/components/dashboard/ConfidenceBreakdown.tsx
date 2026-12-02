@@ -48,6 +48,7 @@ export interface MLHorizonEntry {
   label:           string;   // "1 month" / "3 months" / "6 months"
   description:     string;   // "Short-term" / "Medium-term" / "Long-term"
   interpretation:  string;   // "Strong" / "Bullish" / "Neutral" / "Cautious" / "Weak"
+  odds_verdict?:   string;   // live check of this horizon's past calls: proven / unproven / no_edge / miscalibrated
 }
 
 export interface MLHorizons {
@@ -496,6 +497,11 @@ function MLHorizonsPanel({ horizons }: { horizons: MLHorizons }) {
             )}>
               {probPct != null ? `${probPct}%` : "N/A"}
             </span>
+            {probPct != null && h.odds_verdict && h.odds_verdict !== "proven" && (
+              <span className="col-span-4 text-[11px] text-td-muted -mt-1">
+                Unproven: this model's {h.label} calls haven't been checked against outcomes enough yet.
+              </span>
+            )}
 
             {/* Interpretation badge */}
             <div className="flex justify-end">

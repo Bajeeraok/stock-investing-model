@@ -91,7 +91,7 @@ for H in (20, 60):
         rec["worst5pct_close"] = round(np.percentile(df.close, 5), 1)
         rec["worst5pct_staged"] = round(np.percentile(lim.staged, 5), 1) if len(lim) else np.nan
         out.append(rec)
-    print(pd.DataFrame(out).set_index("group").T.to_string())
+    print(pd.DataFrame(out).set_index("group").T.to_string() if out else "no complete windows")
 
 print("\n=== Band calibration: share of ticker-days where low reaches the level within k sessions ===")
 cal = []
