@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { clsx } from "clsx";
+import { fillOddsFromGap } from "@/lib/bandFillOdds";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 
@@ -217,7 +218,9 @@ function Row({ r, onTickerClick, nextUp }: { r: SetupRow; onTickerClick?: (t: st
           R:R <b className="text-slate-100">{r.rr != null ? r.rr.toFixed(1) : "–"}</b>
           <span className="text-slate-400">
             {" "}
-            · {r.band_gap_pct ? `${r.band_gap_pct.toFixed(1)}% above band` : "in band"}
+            · {r.band_gap_pct
+              ? `${r.band_gap_pct.toFixed(1)}% above band${fillOddsFromGap(r.band_gap_pct) != null ? ` (fills ~${fillOddsFromGap(r.band_gap_pct)}% in 10 days)` : ""}`
+              : "in band"}
           </span>
         </span>
         <span>

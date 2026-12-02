@@ -28,6 +28,7 @@ import {
 } from "@/lib/priceAlerts";
 import { currentSignalSince, useTickerTrackRecord } from "@/lib/useTickerTrackRecord";
 import { apiUrl } from "@/lib/apiBase";
+import { bandFillOddsPct } from "@/lib/bandFillOdds";
 
 type Light = "red" | "yellow" | "green" | "neutral";
 
@@ -415,7 +416,9 @@ export function VerdictPanel({
             <span className="rounded-full border border-td-info/40 bg-td-info/10 px-2.5 py-0.5 font-mono text-[12px] text-td-info tabular-nums">
               {inEntryBand && alertKind === "band low"
                 ? <>In entry band · next add {usd(alertLevel)} (band low) · {pct(price, alertLevel)}</>
-                : <>Next level {usd(alertLevel)}{alertKind ? ` (${alertKind})` : ""} · {pct(price, alertLevel)}</>}
+                : <>Next level {usd(alertLevel)}{alertKind ? ` (${alertKind})` : ""} · {pct(price, alertLevel)}
+                    {alertKind === "band top" && bandFillOddsPct(price, alertLevel) != null
+                      && <> · fills ~{bandFillOddsPct(price, alertLevel)}% in 10 days</>}</>}
             </span>
           )}
           {shownTotal > 0 && (
