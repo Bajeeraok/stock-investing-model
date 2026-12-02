@@ -149,6 +149,13 @@ def _start_full_eod_thread(date_str: str, *, force_retry: bool = False) -> bool:
             else:
                 ok = True
                 reason = "ok"
+                try:
+                    from research.integration import tracked_tickers
+                    from signals.business_signs import log_nightly
+
+                    logger.info("[eod-job] business signs logged: %s", log_nightly(tracked_tickers(), date_str))
+                except Exception:
+                    logger.exception("[eod-job] business signs log failed")
                 logger.info(
                     "[eod-job] ok date=%s tickers=%s path=%s",
                     result.get("snapshot_date"),

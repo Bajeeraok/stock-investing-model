@@ -4206,6 +4206,16 @@ async def get_ticker_day_range(ticker: str):
     return {"ticker": t, "day_range": r}
 
 
+@router.get("/ticker/{ticker}/business-signs")
+async def get_ticker_business_signs(ticker: str):
+    """Display-only 4-sign business check (earnings beat, gap up, revenue acceleration, strength)."""
+    from starlette.concurrency import run_in_threadpool
+
+    from signals.business_signs import compute
+
+    return await run_in_threadpool(compute, ticker)
+
+
 @router.get("/ticker/{ticker}/intraday")
 async def get_ticker_intraday(
     ticker: str,
