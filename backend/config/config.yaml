@@ -25,6 +25,7 @@ watchlist:
   - SPCX
   - INTC
   - IREN
+  - ANT
 
 # Guest / pre-login default universe (merged into dashboard signals).
 # Keeps the app useful before auth; does not replace user portfolio when linked.
