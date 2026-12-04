@@ -305,6 +305,7 @@ def get_forward_tracking(
     from signals.alpha.excess import excess_return_pct
 
     bench_tk = str(ft_cfg.get("benchmark_ticker") or "SPY").upper()
+    sigma_cache: dict[tuple[str, int], float | None] = {}
     for horizon in horizon_list:
         if horizon >= len(dates):
             continue
@@ -472,6 +473,7 @@ def get_forward_tracking(
                     "hit_st_target": path.get("hit_st_target"),
                     "max_gain_pct": path.get("max_gain_pct"),
                     "max_drawdown_pct": path.get("max_drawdown_pct"),
+                    "sigma20_pct": _sigma20_pct(dates, start_idx, tk, rows_by_date, sigma_cache),
                     "model_version": tracking_version(row_work.get("model_version")),
                 }
                 if trim_m:
@@ -846,6 +848,32 @@ def _second_opinions(records: list[dict[str, Any]]) -> dict[str, Any] | None:
         return None
 
 
+def _sigma20_pct(
+    dates: list[str],
+    start_idx: int,
+    tk: str,
+    rows_by_date: dict[str, dict[str, Any]],
+    cache: dict[tuple[str, int], float | None],
+) -> float | None:
+    """Typical 20-session move (%) from the 60 snapshot closes up to the signal day."""
+    key = (tk, start_idx)
+    if key not in cache:
+        import math
+        import statistics
+
+        closes = []
+        for j in range(max(0, start_idx - 60), start_idx + 1):
+            c = ((rows_by_date.get(dates[j]) or {}).get(tk) or {}).get("close")
+            try:
+                if c and float(c) > 0:
+                    closes.append(float(c))
+            except (TypeError, ValueError):
+                continue
+        rets = [math.log(b / a) for a, b in zip(closes, closes[1:])]
+        cache[key] = round(statistics.stdev(rets) * math.sqrt(20) * 100.0, 2) if len(rets) >= 20 else None
+    return cache[key]
+
+
 def _call_error_fields(r1: dict[str, Any], r20: dict[str, Any] | None, target_pct) -> dict[str, Any]:
     """Expected move (short-term target vs price at call) and how far the 20d result missed it."""
     tp = target_pct(r1) if r1.get("st_target_at_signal") else (target_pct(r20) if r20 else None)
@@ -873,6 +901,8 @@ def build_model_check_short(records: list[dict[str, Any]]) -> dict[str, Any]:
 
     done = [r for r in records if r.get("horizon_days") == 20 and r.get("forward_status") == "complete"]
     cur = [r for r in done if str(r.get("model_version") or "legacy") == MODEL_VERSION]
+    done5 = [r for r in records if r.get("horizon_days") == 5 and r.get("forward_status") == "complete"]
+    cur5 = [r for r in done5 if str(r.get("model_version") or "legacy") == MODEL_VERSION]
     odds_new = [r for r in done if odds_model_is_current(r.get("model_version"))]
     odds_old = [r for r in done if not odds_model_is_current(r.get("model_version"))]
     return {
@@ -880,8 +910,9 @@ def build_model_check_short(records: list[dict[str, Any]]) -> dict[str, Any]:
         "odds_current": build_prob_calibration(cur),
         "odds_by_model": {"current": build_prob_calibration(odds_new), "previous": build_prob_calibration(odds_old)},
         "odds_model_since": ODDS_MODEL_SINCE,
-        "target": build_error_summary(done),
-        "target_current": build_error_summary(cur),
+        "target": build_error_summary(done5),
+        "target_current": build_error_summary(cur5),
+        "target_20d": build_error_summary(done),
         "current_model_version": MODEL_VERSION,
     }
 
@@ -993,9 +1024,10 @@ def _build_by_ticker_index(
         ]
         cur = [r for r in rows if str(r.get("model_version") or "legacy") == MODEL_VERSION]
         track["error_summary"] = {
-            "horizon_days": 20,
-            "current": build_error_summary(_complete(cur, 20)),
-            "all": build_error_summary(_complete(rows, 20)),
+            "horizon_days": 5,
+            "current": build_error_summary(_complete(cur, 5)),
+            "all": build_error_summary(_complete(rows, 5)),
+            "swing": build_error_summary(_complete(rows, 20)),
         }
         track["prob_calibration"] = {"20": build_prob_calibration(_complete(rows, 20))}
         track["prob_calibration_pooled"] = pooled_cal

@@ -57,3 +57,12 @@ def test_level_odds_log_and_score():
     assert out["pooled"]["20"]["n"] == 2 and out["pooled"]["20"]["actual_hit_pct"] == 50.0
     assert "63" not in out["pooled"]
     assert out["pending"] == 2
+
+
+def test_error_summary_hold_share_and_sized_stop():
+    a = {**_rec(-4.0), "our_signal": "HOLD", "sigma20_pct": 5.0, "max_gain_pct": 6.0, "max_drawdown_pct": -4.0}
+    b = {**_rec(2.0), "our_signal": "BUY", "sigma20_pct": 5.0, "max_gain_pct": 2.0, "max_drawdown_pct": -7.0}
+    s = build_error_summary([a, b, _rec(1.0)])
+    assert s["hold_share_pct"] == round(100 / 3, 1)
+    assert s["sized_n"] == 2 and s["avg_sigma20_pct"] == 5.0
+    assert s["sized_stop_hit_pct"] == 50.0 and s["sized_target_hit_pct"] == 50.0

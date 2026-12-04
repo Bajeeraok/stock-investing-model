@@ -76,6 +76,11 @@ export interface ErrorSummary {
   within_range_pct: number | null;
   target_hit_pct: number;
   stop_hit_pct: number;
+  hold_share_pct?: number;
+  sized_n?: number;
+  avg_sigma20_pct?: number | null;
+  sized_stop_hit_pct?: number | null;
+  sized_target_hit_pct?: number | null;
 }
 
 export interface CalibrationBucket {
@@ -170,7 +175,12 @@ export interface TrackRecordResponse {
   by_horizon?: Record<string, { current?: TrackRecordHorizonStats | null; legacy?: TrackRecordHorizonStats | null }> | null;
   daily_trades?: DailyTradeRow[] | null;
   loss_scorecard?: Record<string, { current?: LossScorecard | null; all?: LossScorecard | null }> | null;
-  error_summary?: { horizon_days: number; current?: ErrorSummary | null; all?: ErrorSummary | null } | null;
+  error_summary?: {
+    horizon_days: number;
+    current?: ErrorSummary | null;
+    all?: ErrorSummary | null;
+    swing?: ErrorSummary | null;
+  } | null;
   prob_calibration?: Record<string, Calibration | null> | null;
   prob_calibration_pooled?: Record<string, Calibration | null> | null;
   level_odds_check?: {

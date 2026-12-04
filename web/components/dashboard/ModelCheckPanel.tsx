@@ -3,18 +3,12 @@
 import { useEffect, useState } from "react";
 import { clsx } from "clsx";
 import type { Calibration } from "@/lib/useTickerTrackRecord";
-import { CalTable } from "./tickerDetail/TrackErrorCard";
+import type { ErrorSummary } from "@/lib/useTickerTrackRecord";
+import { CalTable, rangeLabels, SizedLine } from "./tickerDetail/TrackErrorCard";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 
-interface TargetSummary {
-  n: number;
-  avg_expected_pct: number;
-  avg_actual_pct: number;
-  within_range_pct: number | null;
-  target_hit_pct: number;
-  stop_hit_pct: number;
-}
+type TargetSummary = ErrorSummary;
 
 interface ModelSplit {
   current: Calibration | null;
@@ -29,6 +23,7 @@ interface ModelCheckResponse {
     odds_current?: Calibration | null;
     odds_by_model?: { current: Calibration | null; previous: Calibration | null };
     target: TargetSummary | null;
+    target_20d?: TargetSummary | null;
     current_model_version?: string;
   } | null;
   short_audit?: Calibration | null;
@@ -239,13 +234,14 @@ export function ModelCheckPanel() {
       />
       {t && (
         <div className="rounded-xl border border-slate-700/60 bg-slate-800/30 p-3 text-[13px] text-slate-300">
-          <h4 className="text-[14px] font-semibold text-slate-100">Short-term target: how often it was reached</h4>
+          <h4 className="text-[14px] font-semibold text-slate-100">{rangeLabels(t).title} (5 days)</h4>
           <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
-            <span>Target reached <b className="text-emerald-300">{t.target_hit_pct.toFixed(0)}%</b></span>
-            <span>Stop hit <b className="text-rose-300">{t.stop_hit_pct.toFixed(0)}%</b></span>
-            <span>Avg 20-day result <b className="text-slate-100">{pct(t.avg_actual_pct, true)}</b></span>
-            <span>Avg target (upside goal) <b className="text-slate-100">{pct(t.avg_expected_pct, true)}</b></span>
+            <span>{rangeLabels(t).up} <b className="text-emerald-300">{t.target_hit_pct.toFixed(0)}%</b></span>
+            <span>{rangeLabels(t).down} <b className="text-rose-300">{t.stop_hit_pct.toFixed(0)}%</b></span>
+            <span>Avg 5-day result <b className="text-slate-100">{pct(t.avg_actual_pct, true)}</b></span>
+            <span>Avg distance to top <b className="text-slate-100">{pct(t.avg_expected_pct, true)}</b></span>
           </div>
+          <SizedLine e={data.short?.target_20d} />
           <div className="mt-1 text-slate-500">
             {t.n} calls. Swing and Owner targets are checked on their own 3- and 12-month horizons in Plan → Best setups track record.
           </div>

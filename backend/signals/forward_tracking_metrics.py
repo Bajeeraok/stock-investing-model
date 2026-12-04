@@ -720,13 +720,25 @@ def build_error_summary(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
         in_range = None
         if stop and tgt and fwd:
             in_range = float(stop) < float(fwd) < float(tgt)
-        obs.append((tp, a, in_range, r.get("hit_st_target"), r.get("hit_st_stop")))
+        obs.append((tp, a, in_range, r.get("hit_st_target"), r.get("hit_st_stop"), r))
     if not obs:
         return None
     n = len(obs)
     miss = [a - tp for tp, a, *_ in obs]
     rng = [x[2] for x in obs if x[2] is not None]
+    # Stop/target one typical 20-day move away, so the 20-day check isn't scored on a days-wide band.
+    sized = [
+        (float(r["sigma20_pct"]), float(r["max_gain_pct"]), float(r["max_drawdown_pct"]))
+        for *_, r in obs
+        if r.get("sigma20_pct") and r.get("max_gain_pct") is not None and r.get("max_drawdown_pct") is not None
+    ]
+    ns = len(sized)
     return {
+        "hold_share_pct": round(100.0 * sum(1 for *_, r in obs if r.get("our_signal") == "HOLD") / n, 1),
+        "sized_n": ns,
+        "avg_sigma20_pct": round(sum(x[0] for x in sized) / ns, 2) if ns else None,
+        "sized_stop_hit_pct": round(100.0 * sum(1 for s_, _, d in sized if d <= -s_) / ns, 1) if ns else None,
+        "sized_target_hit_pct": round(100.0 * sum(1 for s_, g, _ in sized if g >= s_) / ns, 1) if ns else None,
         "n": n,
         "avg_expected_pct": round(sum(x[0] for x in obs) / n, 2),
         "avg_actual_pct": round(sum(x[1] for x in obs) / n, 2),
