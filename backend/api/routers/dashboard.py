@@ -4216,6 +4216,16 @@ async def get_ticker_business_signs(ticker: str):
     return await run_in_threadpool(compute, ticker)
 
 
+@router.get("/ticker/{ticker}/outlook")
+async def get_ticker_outlook(ticker: str):
+    """Display-only outlook per period (1w–1y) from this ticker's own past in similar setups."""
+    from starlette.concurrency import run_in_threadpool
+
+    from signals.outlook import compute
+
+    return await run_in_threadpool(compute, ticker)
+
+
 @router.get("/ticker/{ticker}/intraday")
 async def get_ticker_intraday(
     ticker: str,

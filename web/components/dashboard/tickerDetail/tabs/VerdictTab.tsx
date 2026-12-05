@@ -20,6 +20,7 @@ import { SecondOpinionsCard } from "../../SecondOpinionsCard";
 import { PositionAdviceCard } from "../../PositionAdviceCard";
 import { DayRangeCard } from "../DayRangeCard";
 import { BusinessSignsCard } from "../BusinessSignsCard";
+import { OutlookCard } from "../OutlookCard";
 import { TickerInvestorRules } from "../../InvestorRulesPanel";
 import type { TabCtx } from "./tabCtx";
 import type { EarningsTarget } from "../../PriceTargetsPanel";
@@ -138,6 +139,7 @@ export function VerdictTab({ ctx }: { ctx: TabCtx }) {
   <EarningsSoonLine et={priceTargets?.earnings_target} onOpen={() => setModalTab("why")} />
   <RecheckLine r={(detail as any).recheck_level} />
   <DayRangeCard data={detail.day_range} price={effectivePrice} ticker={detail.ticker} />
+  <OutlookCard ticker={detail.ticker} modelHorizons={(detail as any).investor_summary?.horizons} />
   <BusinessSignsCard ticker={detail.ticker} />
   <ProtectModeCard data={detail.investor_summary?.protect_mode} />
   <PositionAdviceCard data={detail.position_advice} price={effectivePrice} />
