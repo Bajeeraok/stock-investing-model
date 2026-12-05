@@ -2,7 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import { clsx } from "clsx";
+import { Area, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { apiUrl } from "@/lib/apiBase";
+import { ProbBar } from "./viz";
 
 interface OutlookHorizon {
   label: string;
@@ -23,6 +25,7 @@ interface OutlookHorizon {
 
 interface Outlook {
   available: boolean;
+  price?: number;
   reason?: string;
   setup?: string | null;
   history_years?: number;
@@ -36,6 +39,46 @@ interface ModelHorizon {
 }
 
 const usd = (x: number) => `$${x >= 100 ? x.toFixed(0) : x.toFixed(2)}`;
+const SHORT: Record<number, string> = { 5: "1w", 21: "1m", 63: "3m", 126: "6m", 252: "1y" };
+
+function FanChart({ price, horizons }: { price: number; horizons: OutlookHorizon[] }) {
+  const data = [
+    { x: "Now", bad: [price, price], mid: [price, price], typical: price },
+    ...horizons.map((h) => ({
+      x: SHORT[h.days] ?? h.label,
+      bad: [h.bad_case, h.range_low],
+      mid: [h.range_low, h.range_high],
+      typical: h.target,
+    })),
+  ];
+  return (
+    <div className="mt-2 h-44 w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart data={data} margin={{ top: 6, right: 8, bottom: 0, left: 0 }}>
+          <XAxis dataKey="x" tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false} />
+          <YAxis
+            domain={["auto", "auto"]}
+            tick={{ fill: "#94a3b8", fontSize: 11 }}
+            axisLine={false}
+            tickLine={false}
+            width={48}
+            tickFormatter={(v: number) => usd(v)}
+          />
+          <Tooltip
+            contentStyle={{ background: "#0f172a", border: "1px solid #334155", fontSize: 12 }}
+            formatter={(v: unknown, name: string) =>
+              Array.isArray(v) ? [`${usd(v[0])}–${usd(v[1])}`, name] : [usd(Number(v)), name]
+            }
+          />
+          <Area type="monotone" dataKey="bad" name="Bad case to low end" stroke="none" fill="rgba(244,63,94,0.18)" />
+          <Area type="monotone" dataKey="mid" name="Likely range" stroke="none" fill="rgba(16,185,129,0.28)" />
+          <Line type="monotone" dataKey="typical" name="Typical" stroke="#e2e8f0" strokeWidth={2} dot={{ r: 2.5 }} />
+          <ReferenceLine y={price} stroke="#64748b" strokeDasharray="4 4" />
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
 
 /** Display only: per-period outlook from this ticker's own past. Never feeds BUY/SELL. */
 export function OutlookCard({ ticker, modelHorizons }: { ticker: string; modelHorizons?: Record<string, ModelHorizon> | null }) {
@@ -58,11 +101,28 @@ export function OutlookCard({ ticker, modelHorizons }: { ticker: string; modelHo
         <span className="text-[12px] text-slate-500">Display only · from this ticker&apos;s past · not a buy signal</span>
       </div>
       {d.reason && <p className="mt-1 text-[13px] text-slate-300">{d.reason}</p>}
+      {d.price != null && <FanChart price={d.price} horizons={d.horizons} />}
+      <div className="flex flex-wrap gap-x-3 text-[11px] text-slate-500">
+        <span><span className="mr-1 inline-block h-2 w-3 rounded-sm bg-emerald-500/40" />Likely range (middle half)</span>
+        <span><span className="mr-1 inline-block h-2 w-3 rounded-sm bg-rose-500/30" />Down to the bad case (worst 10%)</span>
+        <span><span className="mr-1 inline-block h-0.5 w-3 bg-slate-200 align-middle" />Typical</span>
+        <span>Dashed: today</span>
+      </div>
       <ul className="mt-2 space-y-1.5 text-[13px]">
         {d.horizons.map((h) => {
           const m = modelFor(h.days);
           return (
             <li key={h.days} className="leading-snug">
+              <div className="flex items-center gap-2">
+                <span className="w-16 shrink-0 text-[12px] text-slate-400">{h.label}</span>
+                <ProbBar
+                  pct={h.up_pct}
+                  marker={50}
+                  markerLabel="50% = coin flip"
+                  tone={h.lean === "Leans up" ? "emerald" : h.lean === "Leans down" ? "rose" : "slate"}
+                />
+                <span className="w-10 shrink-0 text-right font-mono text-[12px] text-slate-200">{h.up_pct}%</span>
+              </div>
               <span className="font-medium text-slate-200">{h.label}:</span>{" "}
               <span className={clsx("font-semibold",
                 h.lean === "Leans up" ? "text-emerald-300" : h.lean === "Leans down" ? "text-rose-300" : "text-slate-300")}>

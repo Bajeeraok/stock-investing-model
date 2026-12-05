@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { clsx } from "clsx";
 import { apiUrl } from "@/lib/apiBase";
+import { ProbBar } from "./viz";
 
 interface BusinessSigns {
   available: boolean;
@@ -50,6 +51,11 @@ export function BusinessSignsCard({ ticker }: { ticker: string }) {
           d.all4 ? "bg-emerald-500/20 text-emerald-300" : "bg-slate-700 text-slate-300")}>
           {d.count}/4 business signs
         </span>
+        <span className="flex gap-1" aria-hidden>
+          {LABELS.map(([k]) => (
+            <span key={k} className={clsx("h-2.5 w-6 rounded-sm", d.signs![k] ? "bg-emerald-400/80" : "bg-slate-700")} />
+          ))}
+        </span>
         <span className="text-[12px] text-slate-500">Display only · not a buy signal · unproven live</span>
       </div>
       <ul className="mt-2 grid gap-1 sm:grid-cols-2 text-[13px]">
@@ -59,6 +65,22 @@ export function BusinessSignsCard({ ticker }: { ticker: string }) {
           </li>
         ))}
       </ul>
+      {m && (
+        <div className="mt-2 grid max-w-md gap-1 text-[12px] text-slate-400">
+          <div className="text-slate-500">Chance of a top-5% year (2009–25)</div>
+          {[
+            { label: "All 4 signs", pct: m.all4_winner_pct, tone: "emerald" as const },
+            { label: "Any stock", pct: m.base_winner_pct, tone: "slate" as const },
+          ].map((r) => (
+            <div key={r.label} className="flex items-center gap-2">
+              <span className="w-20 shrink-0">{r.label}</span>
+              <ProbBar pct={r.pct * 5} tone={r.tone} />
+              <span className="w-10 shrink-0 text-right font-mono text-slate-200">{r.pct}%</span>
+            </div>
+          ))}
+          <div className="text-[11px] text-slate-600">Bars scaled to 20% so the gap is visible.</div>
+        </div>
+      )}
       {m && (
         <p className="mt-2 text-[12px] text-slate-400">
           In 2009–25, stocks with all 4 had a {m.all4_winner_pct}% chance of a top-5% year (vs {m.base_winner_pct}% for any stock),

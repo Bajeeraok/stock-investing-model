@@ -2,6 +2,29 @@
 
 import type { Calibration, ErrorSummary, TrackRecordResponse } from "@/lib/useTickerTrackRecord";
 import { fmtPct } from "./ReferenceDetailGrid";
+import { CalibrationChart, ProbBar } from "./viz";
+
+function CalView({ cal, actualLabel }: { cal: Calibration; actualLabel: string }) {
+  const pts = cal.buckets.map((b) => ({
+    said: b.avg_predicted_pct,
+    actual: b.actual_hit_pct ?? b.came_true_pct ?? b.actual_up_pct ?? 0,
+    n: b.n,
+  }));
+  return (
+    <div className="mt-1 flex flex-wrap items-start gap-3">
+      <CalibrationChart points={pts} />
+      <div className="min-w-[200px] flex-1">
+        <div className="text-[12px] text-slate-500">
+          Across: what we said · Up: what happened. On the dashed line = odds were right; below it = too hopeful.
+        </div>
+        <details className="mt-1">
+          <summary className="cursor-pointer text-[12px] text-slate-500">Numbers</summary>
+          <CalTable cal={cal} actualLabel={actualLabel} />
+        </details>
+      </div>
+    </div>
+  );
+}
 
 function pp(n: number | null | undefined): string {
   if (n == null || !Number.isFinite(n)) return "—";
@@ -92,14 +115,17 @@ export default function TrackErrorCard({ data }: { data: TrackRecordResponse }) 
               <div title="Price touched the top of the short-term range within 5 days">
                 <div className="text-slate-500">{lbl.up}</div>
                 <div className="font-mono text-emerald-400">{err.target_hit_pct.toFixed(0)}%</div>
+                <ProbBar pct={err.target_hit_pct} tone="emerald" className="mt-0.5 max-w-[120px]" />
               </div>
               <div title="Price touched the bottom of the short-term range within 5 days">
                 <div className="text-slate-500">{lbl.down}</div>
                 <div className="font-mono text-red-400">{err.stop_hit_pct.toFixed(0)}%</div>
+                <ProbBar pct={err.stop_hit_pct} tone="rose" className="mt-0.5 max-w-[120px]" />
               </div>
               <div title="Close after 5 days landed inside the range">
                 <div className="text-slate-500">Ended between</div>
                 <div className="font-mono">{err.within_range_pct == null ? "—" : `${err.within_range_pct.toFixed(0)}%`}</div>
+                {err.within_range_pct != null && <ProbBar pct={err.within_range_pct} tone="slate" className="mt-0.5 max-w-[120px]" />}
               </div>
               <div title="Average 5-day result across these calls">
                 <div className="text-slate-500">Avg 5-day result</div>
@@ -125,7 +151,7 @@ export default function TrackErrorCard({ data }: { data: TrackRecordResponse }) 
         </div>
         {prob ? (
           <>
-            <CalTable cal={prob.cal} actualLabel="Came true" />
+            <CalView cal={prob.cal} actualLabel="Came true" />
             {prob.cal.n < 30 && <div className="mt-1 text-[13px] text-slate-500">Too few calls on this stock to judge.</div>}
           </>
         ) : (
@@ -139,7 +165,7 @@ export default function TrackErrorCard({ data }: { data: TrackRecordResponse }) 
           {lvlPick && <span className="font-normal text-slate-500">({lvlPick.scope}, {lvlPick.cal.n} levels)</span>}
         </div>
         {lvlPick ? (
-          <CalTable cal={lvlPick.cal} actualLabel="Actually hit" />
+          <CalView cal={lvlPick.cal} actualLabel="Actually hit" />
         ) : (
           <div className="mt-1 text-[13px] text-slate-500">
             Logging daily odds for levels 2%, 5% and 10% below the close

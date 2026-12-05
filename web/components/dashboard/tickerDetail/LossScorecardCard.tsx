@@ -2,6 +2,7 @@
 
 import type { LossScorecard, TrackRecordResponse } from "@/lib/useTickerTrackRecord";
 import { fmtPct } from "./ReferenceDetailGrid";
+import { GainLossBar, SplitBar } from "./viz";
 
 const BUY_PILL: Record<string, { label: string; cls: string }> = {
   ok: { label: "Losses small, gains bigger", cls: "bg-emerald-500/15 text-emerald-300" },
@@ -61,6 +62,9 @@ export default function LossScorecardCard({ data }: { data: TrackRecordResponse 
                 <Pill map={BUY_PILL} status={card.buys_status} />
               </p>
             )}
+            {b && b.avg_gain_pct != null && b.avg_loss_pct != null && (
+              <GainLossBar loss={b.avg_loss_pct} gain={b.avg_gain_pct} label="Average loss vs average gain on buy calls" />
+            )}
             {e && (
               <p className="flex flex-wrap items-center gap-2">
                 <span>
@@ -69,6 +73,15 @@ export default function LossScorecardCard({ data }: { data: TrackRecordResponse 
                 </span>
                 <Pill map={EXIT_PILL} status={card.exits_status} />
               </p>
+            )}
+            {e && e.n > 0 && (
+              <SplitBar
+                segments={[
+                  { pct: (100 * e.losses_avoided_n) / e.n, label: "Avoided a drop", cls: "bg-emerald-400/80" },
+                  { pct: (100 * e.missed_gain_n) / e.n, label: "Missed a gain", cls: "bg-rose-400/80" },
+                  { pct: Math.max(0, (100 * (e.n - e.losses_avoided_n - e.missed_gain_n)) / e.n), label: "Flat", cls: "bg-slate-500/70" },
+                ]}
+              />
             )}
           </div>
         );
