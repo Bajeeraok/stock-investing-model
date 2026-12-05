@@ -4,6 +4,8 @@ import React, { useEffect, useState } from "react";
 import { clsx } from "clsx";
 import { AlertTriangle } from "lucide-react";
 import { apiUrl } from "@/lib/apiBase";
+import { CalibrationChart, PriceStrip, ProbBar, SplitBar, type StripMark } from "./tickerDetail/viz";
+import { RangeHistoryChart } from "./tickerDetail/RangeHistoryChart";
 
 interface Levels {
   prev_close: number;
@@ -136,6 +138,24 @@ const usd = (n: number | null | undefined) =>
   n == null ? "—" : `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const withDate = (note: string, label: string) => note.replace(/vs yesterday/g, `vs ${label}`);
 
+const nearestLevels = (kl?: KeyLevels | null): StripMark[] => [
+  ...(kl?.resistance[0] ? [{ v: kl.resistance[0].price, label: "Resistance", color: "#f87171" }] : []),
+  ...(kl?.support[0] ? [{ v: kl.support[0].price, label: "Support", color: "#a3e635" }] : []),
+];
+
+function OddsSplit({ green }: { green: number }) {
+  const g = Math.round(green * 100);
+  return (
+    <SplitBar
+      className="mt-1.5"
+      segments={[
+        { pct: g, label: "Close green", cls: "bg-emerald-500/70" },
+        { pct: 100 - g, label: "Close red", cls: "bg-rose-500/70" },
+      ]}
+    />
+  );
+}
+
 function KeyLevelsLine({ kl, anchorLabel }: { kl?: KeyLevels | null; anchorLabel: string }) {
   if (!kl || (!kl.support.length && !kl.resistance.length)) return null;
   const fmt = (x: KeyLevel) => (
@@ -179,11 +199,20 @@ function PreOpenBlock({ sym, pre, refLabel, asOf }: { sym: string; pre: PreOpen;
           </span>
         )}
       </div>
+      <OddsSplit green={pre.p_close_green} />
       {lv && (
-        <p className="text-[13px] text-slate-200 mt-1 tabular-nums">
-          {refLabel.replace(/ close$/, "")} close {usd(lv.prev_close)} → open ≈ {usd(lv.expected_open)} · likely close {usd(lv.close_low)}–{usd(lv.close_high)}
-          {lv.close_mid != null && <span className="text-slate-400"> (median {usd(lv.close_mid)})</span>}
-        </p>
+        <div className="mt-1">
+          <PriceStrip
+            fmt={usd}
+            bands={[{ lo: lv.close_low, hi: lv.close_high, cls: "bg-emerald-500/35", label: `Likely close ${usd(lv.close_low)}–${usd(lv.close_high)} (8 in 10 days)` }]}
+            marks={[
+              { v: lv.prev_close, label: refLabel, color: "#94a3b8" },
+              { v: lv.expected_open, label: "Open ≈", color: "#60a5fa" },
+              { v: lv.close_mid, label: "Median close", color: "#34d399" },
+              ...nearestLevels(pre.key_levels),
+            ]}
+          />
+        </div>
       )}
       <KeyLevelsLine kl={pre.key_levels} anchorLabel={lv?.expected_open != null ? "expected open" : "prior close"} />
       <p className="text-[13px] text-slate-500 mt-0.5">
@@ -218,12 +247,21 @@ function IntradayBlock({ sym, intra, phase, asOf }: { sym: string; intra: Intrad
           </>
         )}
       </div>
+      {phase === "intraday" && <OddsSplit green={intra.p_close_green} />}
       {lv && (
-        <p className="text-[13px] text-slate-200 mt-1 tabular-nums">
-          {refLabel.replace(/ close$/, "")} close {usd(lv.prev_close)}
-          {lv.open != null && ` · open ${usd(lv.open)}`} · {phase === "intraday" ? "now" : "close"} {usd(lv.last)}
-          {phase === "intraday" && ` · likely close ${usd(lv.close_low)}–${usd(lv.close_high)}`}
-        </p>
+        <div className="mt-1">
+          <PriceStrip
+            fmt={usd}
+            bands={phase === "intraday" ? [{ lo: lv.close_low, hi: lv.close_high, cls: "bg-emerald-500/35", label: `Likely close ${usd(lv.close_low)}–${usd(lv.close_high)} (8 in 10 days)` }] : []}
+            marks={[
+              { v: lv.prev_close, label: refLabel, color: "#94a3b8" },
+              { v: lv.open, label: "Open", color: "#60a5fa" },
+              { v: lv.last, label: phase === "intraday" ? "Now" : "Close", color: "#f1f5f9" },
+              ...(phase === "intraday" ? [{ v: lv.close_mid, label: "Median close", color: "#34d399" }] : []),
+              ...nearestLevels(intra.key_levels),
+            ]}
+          />
+        </div>
       )}
       <KeyLevelsLine kl={intra.key_levels} anchorLabel={phase === "intraday" ? "price now" : "close"} />
       <p className="text-[13px] text-slate-500 mt-0.5">
@@ -248,6 +286,22 @@ function DailyLog({ log }: { log: NonNullable<NonNullable<MarketPulse["scorecard
           {s.avg_abs_open_err_pct != null ? `${s.avg_abs_open_err_pct}%` : "—"} · close vs median {pct(s.avg_close_err_pct)}
         </p>
       ))}
+      <div className="mt-2 grid gap-3 sm:grid-cols-2">
+        {Object.keys(log.summary).map((sym) => (
+          <div key={sym}>
+            <p className="text-[12px] text-slate-400">{sym} · 80% close range vs actual close</p>
+            <RangeHistoryChart
+              height={140}
+              rows={log.days
+                .filter((r) => r.symbol === sym)
+                .slice(0, 20)
+                .map((r) => ({ date: r.date, lo: r.range[0], hi: r.range[1], mid: r.close_mid, actual: r.close_actual, inside: r.range_result === "inside" }))}
+            />
+          </div>
+        ))}
+      </div>
+      <details className="mt-1">
+        <summary className="cursor-pointer text-[12px] text-slate-400">Daily numbers</summary>
       <div className="overflow-x-auto mt-1">
         <table className="w-full text-[13px] min-w-[560px] tabular-nums">
           <thead>
@@ -291,6 +345,69 @@ function DailyLog({ log }: { log: NonNullable<NonNullable<MarketPulse["scorecard
           </tbody>
         </table>
       </div>
+      </details>
+    </div>
+  );
+}
+
+function HitGrid({ days }: { days: ScoredDay[] }) {
+  const cols = days.slice(0, 20).reverse();
+  const max = Math.max(1, ...cols.map((d) => Math.abs(d.actual_close_pct)));
+  const cell = (v: boolean | null | undefined, late?: boolean) => (
+    <div
+      className={clsx(
+        "h-3.5 rounded-sm",
+        late || v == null ? "bg-slate-700/50" : v ? "bg-emerald-500/75" : "bg-rose-500/75",
+      )}
+    />
+  );
+  const rows: [string, (d: ScoredDay) => React.ReactNode][] = [
+    ["Pre-open", (d) => cell(d.pre_open?.hit, d.pre_open?.late)],
+    ["10:30", (d) => cell(d["10:30"]?.hit)],
+    ["12:30", (d) => cell(d["12:30"]?.hit)],
+  ];
+  const grid = { gridTemplateColumns: `4rem repeat(${cols.length}, minmax(0, 1fr))` };
+  return (
+    <div className="mt-2 overflow-x-auto">
+      <div className="min-w-[360px] space-y-0.5">
+        <div className="grid items-center gap-0.5" style={grid}>
+          <span className="text-[11px] text-slate-500">SPY close</span>
+          {cols.map((d) => (
+            <div key={d.date} className="relative h-8" title={`${d.date}: ${pct(d.actual_close_pct)}`}>
+              <div className="absolute inset-x-0 top-1/2 h-px bg-slate-600" />
+              <div
+                className={clsx("absolute inset-x-0.5", d.actual_close_pct >= 0 ? "bg-emerald-400/70" : "bg-rose-400/70")}
+                style={
+                  d.actual_close_pct >= 0
+                    ? { bottom: "50%", height: `${(d.actual_close_pct / max) * 50}%` }
+                    : { top: "50%", height: `${(-d.actual_close_pct / max) * 50}%` }
+                }
+              />
+            </div>
+          ))}
+        </div>
+        {rows.map(([label, f]) => (
+          <div key={label} className="grid items-center gap-0.5" style={grid}>
+            <span className="text-[11px] text-slate-500">{label}</span>
+            {cols.map((d) => (
+              <div key={d.date} title={`${d.date} ${label}`}>
+                {f(d)}
+              </div>
+            ))}
+          </div>
+        ))}
+        <div className="grid gap-0.5 text-[10px] text-slate-500" style={grid}>
+          <span />
+          {cols.map((d, i) => (
+            <span key={d.date} className="text-center">
+              {i === 0 || i === cols.length - 1 || i % 5 === 0 ? d.date.slice(5) : ""}
+            </span>
+          ))}
+        </div>
+      </div>
+      <p className="mt-1 text-[11px] text-slate-500">
+        Oldest → newest. Green square = direction call right, red = wrong, grey = no call / not scored.
+      </p>
     </div>
   );
 }
@@ -346,10 +463,16 @@ export function MarketPulseCard() {
                     Direction {sum[k]?.direction_hit_pct != null ? `${sum[k].direction_hit_pct}%` : "—"}
                     <span className="text-slate-500"> (n={sum[k]?.direction_calls ?? 0})</span>
                   </p>
-                  <p className="text-slate-400">In range {sum[k]?.range_coverage_pct != null ? `${sum[k].range_coverage_pct}%` : "—"}</p>
+                  <ProbBar pct={sum[k]?.direction_hit_pct ?? 0} tone="emerald" marker={50} markerLabel="Coin flip" className="mt-0.5" />
+                  <p className="text-slate-400 mt-1">In range {sum[k]?.range_coverage_pct != null ? `${sum[k].range_coverage_pct}%` : "—"}</p>
+                  <ProbBar pct={sum[k]?.range_coverage_pct ?? 0} tone="cyan" marker={80} markerLabel="Target 80%" className="mt-0.5" />
                 </div>
               ))}
             </div>
+            <p className="mt-1 text-[11px] text-slate-500">White mark: 50% (coin flip) for direction, 80% target for in range.</p>
+            <HitGrid days={days} />
+            <details className="mt-1">
+              <summary className="cursor-pointer text-[12px] text-slate-400">Day-by-day table</summary>
             <div className="overflow-x-auto mt-2">
               <table className="w-full text-[13px] min-w-[420px] tabular-nums">
                 <thead>
@@ -381,6 +504,7 @@ export function MarketPulseCard() {
                 </tbody>
               </table>
             </div>
+            </details>
             {(data.scorecard?.calibration?.green_odds?.length ?? 0) > 0 && (
               <details className="mt-2">
                 <summary className="cursor-pointer text-[13px] text-slate-400">
@@ -389,6 +513,12 @@ export function MarketPulseCard() {
                 <p className="text-[12px] text-slate-500 mt-1">
                   When the card said X% green, how often SPY actually closed green. Later hours are easier, so they are kept out of the headline scores.
                 </p>
+                <div className="mt-1 flex flex-wrap items-center gap-3">
+                  <CalibrationChart
+                    points={data.scorecard!.calibration!.green_odds!.map((b) => ({ said: b.avg_said_pct, actual: b.closed_green_pct, n: b.n }))}
+                  />
+                  <p className="max-w-[16rem] text-[12px] text-slate-500">Across: what the card said · Up: how often SPY closed green. On the dashed line = odds were right.</p>
+                </div>
                 <table className="w-full text-[13px] tabular-nums mt-1">
                   <thead>
                     <tr className="text-left text-slate-500 border-b border-slate-700">

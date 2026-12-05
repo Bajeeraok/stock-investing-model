@@ -127,3 +127,108 @@ export function CalibrationChart({
     </svg>
   );
 }
+
+export type StripMark = { v: number | null | undefined; label: string; color: string; row?: "top" | "bottom" };
+export type StripBand = { lo: number | null | undefined; hi: number | null | undefined; cls: string; label: string };
+
+/** Horizontal price line: shaded ranges plus labelled markers (prior close, now, levels). */
+export function PriceStrip({ bands, marks, fmt }: { bands: StripBand[]; marks: StripMark[]; fmt: (n: number) => string }) {
+  const bs = bands.filter((b): b is StripBand & { lo: number; hi: number } => b.lo != null && b.hi != null && b.hi > b.lo);
+  const ms = marks
+    .filter((m): m is StripMark & { v: number } => m.v != null && Number.isFinite(m.v))
+    .sort((a, b) => a.v - b.v);
+  const vals = [...bs.flatMap((b) => [b.lo, b.hi]), ...ms.map((m) => m.v)];
+  if (vals.length < 2) return null;
+  const pad = (Math.max(...vals) - Math.min(...vals) || 1) * 0.03;
+  const lo = Math.min(...vals) - pad;
+  const hi = Math.max(...vals) + pad;
+  const pos = (v: number) => ((v - lo) / (hi - lo)) * 100;
+  let alt = 0;
+  const placed = ms.map((m) => ({ ...m, row: m.row ?? (alt++ % 2 === 0 ? "top" : "bottom") }));
+  const label = (m: (typeof placed)[number]) => {
+    const p = pos(m.v);
+    const shift = p < 10 ? "0%" : p > 90 ? "-100%" : "-50%";
+    return (
+      <div
+        key={`${m.label}-${m.v}`}
+        className={clsx("absolute whitespace-nowrap text-[10.5px] leading-tight", p > 90 ? "text-right" : p < 10 ? "text-left" : "text-center")}
+        style={{ left: `${p}%`, transform: `translateX(${shift})`, [m.row === "top" ? "bottom" : "top"]: 0 }}
+      >
+        <div style={{ color: m.color }}>{m.label}</div>
+        <div className="font-mono text-slate-300">{fmt(m.v)}</div>
+      </div>
+    );
+  };
+  return (
+    <div className="w-full">
+      <div className="relative h-7">{placed.filter((m) => m.row === "top").map(label)}</div>
+      <div className="relative my-0.5 h-3 rounded-full bg-slate-700/60">
+        {bs.map((b) => (
+          <div
+            key={b.label}
+            className={clsx("absolute inset-y-0 rounded-full", b.cls)}
+            style={{ left: `${pos(b.lo)}%`, width: `${pos(b.hi) - pos(b.lo)}%` }}
+            title={`${b.label}: ${fmt(b.lo)}–${fmt(b.hi)}`}
+          />
+        ))}
+        {placed.map((m) => (
+          <div
+            key={`t-${m.label}-${m.v}`}
+            className="absolute -top-1 h-5 w-0.5 rounded"
+            style={{ left: `${pos(m.v)}%`, background: m.color }}
+            title={`${m.label} ${fmt(m.v)}`}
+          />
+        ))}
+      </div>
+      <div className="relative h-7">{placed.filter((m) => m.row === "bottom").map(label)}</div>
+      {bs.length > 0 && (
+        <div className="mt-0.5 flex flex-wrap gap-x-3 text-[11px] text-slate-500">
+          {bs.map((b) => (
+            <span key={b.label} className="inline-flex items-center gap-1">
+              <span className={clsx("inline-block h-2 w-3 rounded-sm", b.cls)} />
+              {b.label}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** One row per chance level: how far the low (left) and high (right) reach, on one shared price axis. */
+export function OddsLadderChart({
+  rows,
+  spot,
+  fmt,
+}: {
+  rows: { p: number; dip: number; pop: number; dipReached?: boolean; popReached?: boolean }[];
+  spot: number;
+  fmt: (n: number) => string;
+}) {
+  if (!rows.length) return null;
+  const lo = Math.min(spot, ...rows.map((r) => r.dip));
+  const hi = Math.max(spot, ...rows.map((r) => r.pop));
+  const pos = (v: number) => ((v - lo) / (hi - lo || 1)) * 100;
+  return (
+    <div className="space-y-1">
+      {rows.map((r) => (
+        <div key={r.p} className="grid grid-cols-[2.5rem_4.5rem_1fr_4.5rem] items-center gap-1.5 text-[12px]">
+          <span className="font-mono font-semibold text-slate-200">{Math.round(r.p * 100)}%</span>
+          <span className={clsx("text-right font-mono", r.dipReached ? "text-slate-500" : "text-rose-300")}>{fmt(r.dip)}</span>
+          <div className="relative h-3 rounded bg-slate-700/40">
+            <div
+              className="absolute inset-y-0 rounded-l bg-rose-400/60"
+              style={{ left: `${pos(r.dip)}%`, width: `${pos(spot) - pos(r.dip)}%`, opacity: 0.35 + r.p * 0.65 }}
+            />
+            <div
+              className="absolute inset-y-0 rounded-r bg-emerald-400/60"
+              style={{ left: `${pos(spot)}%`, width: `${pos(r.pop) - pos(spot)}%`, opacity: 0.35 + r.p * 0.65 }}
+            />
+            <div className="absolute -top-0.5 h-4 w-0.5 bg-slate-100" style={{ left: `${pos(spot)}%` }} />
+          </div>
+          <span className={clsx("font-mono", r.popReached ? "text-slate-500" : "text-emerald-300")}>{fmt(r.pop)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}

@@ -6,6 +6,8 @@ import { CalendarRange } from "lucide-react";
 import { apiUrl } from "@/lib/apiBase";
 import { isUsEquityRth } from "@/lib/dashboardCache";
 import { ShareImageButton } from "./ShareImageButton";
+import { OddsLadderChart, PriceStrip } from "./viz";
+import { RangeHistoryChart } from "./RangeHistoryChart";
 
 const LIVE_REFRESH_MS = 60_000;
 
@@ -239,9 +241,6 @@ export function DayRangeCard({ data: initial, price, ticker }: { data?: DayRange
   if (!data) return null;
   const live = data.phase === "intraday";
   const spot = price ?? data.last ?? data.ref_close;
-  const lo = Math.min(data.close_low, data.day_low ?? data.close_low, spot);
-  const hi = Math.max(data.close_high, data.day_high ?? data.close_high, spot);
-  const pos = (v: number) => `${Math.max(0, Math.min(100, ((v - lo) / (hi - lo || 1)) * 100))}%`;
   const [lo50, hi50] = band50(data);
   const { near, far } = splitLevels(data);
   const when = live ? "before close" : "next session";
@@ -299,33 +298,28 @@ export function DayRangeCard({ data: initial, price, ticker }: { data?: DayRange
             </span>
           </li>
         )}
-        <li className="flex justify-between gap-2">
-          <span className="text-td-muted">Most likely close</span>
-          <span className="font-mono font-semibold text-td-text">{usd(data.close_mid)}</span>
-        </li>
-        <li className="flex justify-between gap-2">
-          <span className="text-td-muted">Likely close range (50%)</span>
-          <span className="font-mono text-td-text">{usd(lo50)}–{usd(hi50)}</span>
-        </li>
-        {live && data.day_low != null && data.day_high != null && (
-          <li className="flex justify-between gap-2">
-            <span className="text-td-muted">Today so far</span>
-            <span className="font-mono text-td-text">{usd(data.day_low)}–{usd(data.day_high)}</span>
-          </li>
-        )}
       </ul>
 
-      <div className="relative h-2 rounded-full bg-td-bg">
-        <div
-          className="absolute h-2 rounded-full bg-td-accent/30"
-          style={{ left: pos(data.close_low), width: `calc(${pos(data.close_high)} - ${pos(data.close_low)})` }}
-        />
-        <div
-          className="absolute h-2 rounded-full bg-td-accent/60"
-          style={{ left: pos(lo50), width: `calc(${pos(hi50)} - ${pos(lo50)})` }}
-        />
-        <div className="absolute -top-1 h-4 w-0.5 bg-td-text" style={{ left: pos(spot) }} title={`Now ${usd(spot)}`} />
-      </div>
+      <PriceStrip
+        fmt={usd}
+        bands={[
+          { lo: data.close_low, hi: data.close_high, cls: "bg-emerald-500/25", label: `80% close range ${usd(data.close_low)}–${usd(data.close_high)}` },
+          { lo: lo50, hi: hi50, cls: "bg-emerald-500/60", label: `50% close range ${usd(lo50)}–${usd(hi50)}` },
+        ]}
+        marks={[
+          { v: data.close_mid, label: "Likely close", color: "#34d399", row: "top" },
+          { v: spot, label: live ? "Now" : data.premarket != null ? "Pre-market" : `${data.ref_date.slice(5)} close`, color: "#f1f5f9", row: "bottom" },
+          ...(live
+            ? [
+                { v: data.day_low, label: "Day low", color: "#fb923c" },
+                { v: data.day_high, label: "Day high", color: "#38bdf8" },
+              ]
+            : []),
+        ]}
+      />
+      <p className="text-[12px] text-td-muted">
+        Closes land in the dark band about half the time and in the light band about 8 times in 10.
+      </p>
 
       {ll && (
         <div className="rounded-lg border border-td-accent/40 bg-td-accent/10 px-3 py-2 text-[13px] space-y-1">
@@ -430,32 +424,39 @@ export function DayRangeCard({ data: initial, price, ticker }: { data?: DayRange
 
           {data.ladder && data.ladder.length > 0 && (
             <div className="text-[13px]">
+              <p className="mb-1 text-[12px] text-td-muted">
+                Chance price trades at the low (left, red) or high (right, green) {live ? "today" : when}; white line = {live ? "now" : "reference"}
+              </p>
+              <OddsLadderChart rows={dayLadder(data)} spot={spot} fmt={usd} />
+              <details className="mt-1">
+                <summary className="cursor-pointer text-[12px] text-td-muted">Numbers</summary>
               <div className="grid grid-cols-3 gap-2 text-[12px] text-td-muted">
-                <span>Chance {live ? "for today's low / high" : when}</span>
-                <span className="text-right">Low reaches</span>
-                <span className="text-right">High reaches</span>
-              </div>
-              {dayLadder(data).map((r) => (
-                <div key={r.p} className="grid grid-cols-3 gap-2 font-mono">
-                  <span className={`font-semibold ${oddsTone(r.p)}`}>{pct(r.p)}</span>
-                  <span className={`text-right ${r.dipReached ? "text-td-muted" : "text-td-text"}`}>
-                    {usd(r.dip)}
-                    {r.dipReached ? (
-                      <span className="block text-[11px] text-td-muted">already reached</span>
-                    ) : (
-                      r.close_below != null && <span className="block text-[11px] text-td-muted">closes below {pct(r.close_below)}</span>
-                    )}
-                  </span>
-                  <span className={`text-right ${r.popReached ? "text-td-muted" : "text-td-text"}`}>
-                    {usd(r.pop)}
-                    {r.popReached ? (
-                      <span className="block text-[11px] text-td-muted">already reached</span>
-                    ) : (
-                      r.close_above != null && <span className="block text-[11px] text-td-muted">closes above {pct(r.close_above)}</span>
-                    )}
-                  </span>
+                  <span>Chance {live ? "for today's low / high" : when}</span>
+                  <span className="text-right">Low reaches</span>
+                  <span className="text-right">High reaches</span>
                 </div>
-              ))}
+                {dayLadder(data).map((r) => (
+                  <div key={r.p} className="grid grid-cols-3 gap-2 font-mono">
+                    <span className={`font-semibold ${oddsTone(r.p)}`}>{pct(r.p)}</span>
+                    <span className={`text-right ${r.dipReached ? "text-td-muted" : "text-td-text"}`}>
+                      {usd(r.dip)}
+                      {r.dipReached ? (
+                        <span className="block text-[11px] text-td-muted">already reached</span>
+                      ) : (
+                        r.close_below != null && <span className="block text-[11px] text-td-muted">closes below {pct(r.close_below)}</span>
+                      )}
+                    </span>
+                    <span className={`text-right ${r.popReached ? "text-td-muted" : "text-td-text"}`}>
+                      {usd(r.pop)}
+                      {r.popReached ? (
+                        <span className="block text-[11px] text-td-muted">already reached</span>
+                      ) : (
+                        r.close_above != null && <span className="block text-[11px] text-td-muted">closes above {pct(r.close_above)}</span>
+                      )}
+                    </span>
+                  </div>
+                ))}
+              </details>
               <ul className="mt-2 space-y-1 text-[13px] text-td-text/90 leading-snug">
                 <li><b>What the odds mean:</b> the chance price trades there at any moment today, not where it closes.</li>
                 <li><b>Touch vs close:</b> a brief touch is about twice as likely as closing beyond the same level.</li>
@@ -512,25 +513,32 @@ export function DayRangeCard({ data: initial, price, ticker }: { data?: DayRange
 
           {data.tracked?.history && data.tracked.history.length > 0 && (
             <div className="text-[12px]">
-              <p className="text-td-muted mb-1">9:20 forecast vs actual (predicted → actual)</p>
-              <div className="grid grid-cols-[3.5rem_1fr_1fr_1fr] gap-x-2 text-td-muted">
-                <span>Day</span>
-                <span className="text-right">Open</span>
-                <span className="text-right">Low (75%)</span>
-                <span className="text-right">Close</span>
-              </div>
-              {data.tracked.history.map((h) => (
-                <div key={h.date} className="grid grid-cols-[3.5rem_1fr_1fr_1fr] gap-x-2 font-mono">
-                  <span className="text-td-muted">{h.date.slice(5)}</span>
-                  <span className="text-right text-td-text">{pair(h.open_pred, h.open)}</span>
-                  <span className="text-right text-td-text">{pair(h.low_pred, h.low)}</span>
-                  <span className={`text-right ${h.in80 === false ? "text-td-warn" : "text-td-text"}`}>
-                    {pair(h.close_pred, h.close)}
-                    {h.in50 ? " ●" : h.in80 ? " ○" : h.in80 === false ? " ×" : ""}
-                  </span>
+              <p className="text-td-muted mb-1">9:20 close forecast vs actual close</p>
+              <RangeHistoryChart
+                height={130}
+                rows={data.tracked.history.map((h) => ({ date: h.date, mid: h.close_pred, actual: h.close, inside: h.in80 }))}
+              />
+              <details className="mt-1">
+                <summary className="cursor-pointer text-td-muted">Open, low and close numbers (predicted → actual)</summary>
+                            <div className="grid grid-cols-[3.5rem_1fr_1fr_1fr] gap-x-2 text-td-muted">
+                  <span>Day</span>
+                  <span className="text-right">Open</span>
+                  <span className="text-right">Low (75%)</span>
+                  <span className="text-right">Close</span>
                 </div>
-              ))}
-              <p className="text-td-muted mt-1">● inside the 50% close range · ○ inside 80% · × outside</p>
+                {data.tracked.history.map((h) => (
+                  <div key={h.date} className="grid grid-cols-[3.5rem_1fr_1fr_1fr] gap-x-2 font-mono">
+                    <span className="text-td-muted">{h.date.slice(5)}</span>
+                    <span className="text-right text-td-text">{pair(h.open_pred, h.open)}</span>
+                    <span className="text-right text-td-text">{pair(h.low_pred, h.low)}</span>
+                    <span className={`text-right ${h.in80 === false ? "text-td-warn" : "text-td-text"}`}>
+                      {pair(h.close_pred, h.close)}
+                      {h.in50 ? " ●" : h.in80 ? " ○" : h.in80 === false ? " ×" : ""}
+                    </span>
+                  </div>
+                ))}
+                <p className="text-td-muted mt-1">● inside the 50% close range · ○ inside 80% · × outside</p>
+              </details>
             </div>
           )}
         </>
