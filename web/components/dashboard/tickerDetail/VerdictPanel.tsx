@@ -96,8 +96,10 @@ function gateUnlockLabel(g: TradingGateRow): string {
     if (g.id === "ml" && g.visualStatus === "unscored") return "ML not scored — no model for this ticker (neutral)";
     if (g.id === "ml") return "ML confidence above floor";
     if (g.id === "regime") return "Market & regime weather";
-    return g.label.replace(/\s*\(.*\)$/, "");
+    if (g.id === "valuation") return "Price is below fair value with a margin of safety";
+    return (g.detail || "").split(" · ")[0] || "Clears its floor";
   }
+  if (g.id === "confidence") return "Model confidence reaches its floor";
   if (g.id === "valuation") return "Valuation clears its margin of safety";
   if (g.id === "regime") return "Trend-weather gate flips to pass";
   if (g.id === "momentum") return g.rsiStatus === "hot" ? "Momentum cools (RSI under 70)" : "Chart pattern firms up";
