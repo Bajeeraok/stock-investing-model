@@ -44,3 +44,35 @@ def test_user_brief_uses_own_list():
 
     w, h = user_sets({"watchlist": ["aapl"], "holdings": [{"ticker": "msft"}]})
     assert w == {"AAPL", "MSFT"} and h == {"MSFT"}
+
+
+def test_smtp_fallback(monkeypatch):
+    import accounts.mailer as m
+
+    sent = {}
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout=None):
+            sent["host"] = host
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def starttls(self):
+            pass
+
+        def login(self, u, p):
+            sent["user"] = u
+
+        def sendmail(self, frm, to, body):
+            sent["to"] = to
+
+    monkeypatch.delenv("RESEND_API_KEY", raising=False)
+    monkeypatch.setenv("SMTP_USER", "me@gmail.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "x")
+    monkeypatch.setattr(m.smtplib, "SMTP", FakeSMTP)
+    assert m.send_email("a@b.co", "s", "t")
+    assert sent == {"host": "smtp.gmail.com", "user": "me@gmail.com", "to": ["a@b.co"]}
