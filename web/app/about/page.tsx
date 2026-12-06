@@ -45,7 +45,7 @@ const POWER = [
   { n: "128", label: "US stocks and ETFs scored every night" },
   { n: "10 years", label: "of daily prices behind every outlook" },
   { n: "4–5", label: "entry checks every buy must clear: trend, value, momentum, odds" },
-  { n: "23,679", label: "past calls already checked against what happened and vs SPY" },
+  { n: "23,679", label: "call outcomes already checked against what happened and vs SPY, at 1 day to 3 months" },
   { n: "24", label: "automatic consistency checks per ticker, every night" },
   { n: "3", label: "core data sources: Yahoo Finance prices, FMP fundamentals and estimates, SEC filings" },
 ];
@@ -102,7 +102,7 @@ export default function About() {
         <section className="border-t border-slate-800 py-14">
           <h2 className="text-2xl font-bold">What powers every call</h2>
           <p className="mt-2 max-w-2xl text-sm text-slate-400">
-            Counted, not rounded up. We add an input only after it beats the market in testing, after costs.
+            Counted, not rounded up. A new rule goes live only after it passes a strict statistical test, after trading costs.
           </p>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {POWER.map((x) => (
