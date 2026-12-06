@@ -77,7 +77,7 @@ export function TickerScoreHeader(p: ScoreHeaderProps) {
   ];
   const light = p.verdict.light;
   return (
-    <div className="mt-2 rounded-2xl border border-td-line bg-td-surface2/40 p-3">
+    <div className="mt-2 rounded-2xl border border-td-line bg-td-surface2/40 px-3 py-2.5">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <span
@@ -92,32 +92,31 @@ export function TickerScoreHeader(p: ScoreHeaderProps) {
             {p.gatesTotal ? <span className="opacity-80"> · {p.gatesPassed ?? 0}/{p.gatesTotal} checks</span> : null}
           </span>
           {rank?.rank != null && (
-            <p className="mt-1.5 text-[12px] text-td-muted tabular-nums">
+            <p className="mt-1 text-[11.5px] text-td-muted tabular-nums">
               #{rank.rank} of {rank.of} tracked
               {rank.sector_rank != null && ` · #${rank.sector_rank} of ${rank.sector_of} ${rank.sector}`}
             </p>
           )}
         </div>
         <div className="flex flex-col items-center" title="Same composite score as the Signals list">
-          <span className="text-[11px] text-td-muted">Score</span>
-          <Ring value={p.score} size={72} stroke={7} color={TONE[st]}>
-            <span className="text-xl">{p.score == null ? "—" : Math.round(p.score)}</span>
+          <Ring value={p.score} size={56} stroke={6} color={TONE[st]}>
+            <span className="text-lg">{p.score == null ? "—" : Math.round(p.score)}</span>
           </Ring>
-          <span className="text-[11px] font-semibold" style={{ color: TONE[st] }}>{scoreWord}</span>
+          <span className="text-[10.5px] font-semibold" style={{ color: TONE[st] }}>{scoreWord}</span>
         </div>
       </div>
-      <div className="mt-2.5 grid grid-cols-4 gap-1 text-center">
+      <div className="mt-2 grid grid-cols-4 gap-1 text-center">
         {subs.map((s) => (
           <div key={s.label} title={s.title} className="flex flex-col items-center">
-            <Ring value={s.value} size={44} stroke={4} color={TONE[s.t]}>
-              <span className="text-[11px]">{s.text}</span>
+            <Ring value={s.value} size={36} stroke={3.5} color={TONE[s.t]}>
+              <span className="text-[10px]">{s.text}</span>
             </Ring>
-            <span className="mt-0.5 text-[11px] text-td-muted">{s.label}</span>
+            <span className="mt-0.5 text-[10.5px] text-td-muted">{s.label}</span>
           </div>
         ))}
       </div>
       {!!p.gates?.length && (
-        <div className="mt-2.5 space-y-1 border-t border-td-line pt-2 text-[12px]">
+        <div className="mt-2.5 hidden space-y-1 border-t border-td-line pt-2 text-[12px] sm:block">
           {[
             { k: "Helps", list: p.gates.filter((g) => g.pass), c: "border-td-accent/35 text-td-accent", mark: "✓" },
             { k: "Blocks", list: p.gates.filter((g) => !g.pass), c: "border-td-crit/35 text-td-crit", mark: "✕" },

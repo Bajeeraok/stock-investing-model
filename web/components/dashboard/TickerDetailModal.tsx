@@ -978,10 +978,10 @@ export function TickerDetailModal({
                     ) : isUsEquityRth() ? (
                       "Delayed quote"
                     ) : (
-                      "Market closed · last close"
+                      "Closed"
                     )}
                     {detail.live_price_at && (
-                      <span className="font-mono">
+                      <span className="font-mono hidden sm:inline">
                         · Price as of {new Date(detail.live_price_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })} ET
                       </span>
                     )}
@@ -998,23 +998,6 @@ export function TickerDetailModal({
                     ) : null}
                   </span>
                 </div>
-              )}
-              {detail && !loading && (
-                <TickerScoreHeader
-                  ticker={ticker}
-                  score={(() => {
-                    const v = (detail as { score?: number | null }).score ?? headlineScore.actionable;
-                    return v != null && Number.isFinite(Number(v)) ? Number(v) : null;
-                  })()}
-                  verdict={{ title: headerActionStatus.title, light: headerActionStatus.light }}
-                  gatesPassed={tradingGates.length ? tradingGates.filter((g) => g.pass).length : null}
-                  gatesTotal={tradingGates.length || null}
-                  trendBullPct={detail.investor_summary?.regime_bull_pct ?? null}
-                  vsFairValuePct={detail.investor_summary && detail.investor_summary.fair_value > 0 ? assessmentPctForHeader : null}
-                  patternScore={detail.investor_summary?.pattern_score ?? null}
-                  confidencePct={headlineScore.confidencePct}
-                  gates={tradingGates}
-                />
               )}
             </div>
             {layout === "pane" && onExpand && (
@@ -1064,6 +1047,27 @@ export function TickerDetailModal({
             </div>
           )}
         </div>
+
+        {/* Score card scrolls away; the name, price, mode switch and tabs above stay pinned. */}
+        {detail && !loading && (
+          <div className="px-4 sm:px-6 pb-1">
+                <TickerScoreHeader
+                  ticker={ticker}
+                  score={(() => {
+                    const v = (detail as { score?: number | null }).score ?? headlineScore.actionable;
+                    return v != null && Number.isFinite(Number(v)) ? Number(v) : null;
+                  })()}
+                  verdict={{ title: headerActionStatus.title, light: headerActionStatus.light }}
+                  gatesPassed={tradingGates.length ? tradingGates.filter((g) => g.pass).length : null}
+                  gatesTotal={tradingGates.length || null}
+                  trendBullPct={detail.investor_summary?.regime_bull_pct ?? null}
+                  vsFairValuePct={detail.investor_summary && detail.investor_summary.fair_value > 0 ? assessmentPctForHeader : null}
+                  patternScore={detail.investor_summary?.pattern_score ?? null}
+                  confidencePct={headlineScore.confidencePct}
+                  gates={tradingGates}
+                />
+          </div>
+        )}
 
         {/* Catalyst — summary first, full note on expand */}
         {detail && !loading && detail.catalyst?.active && (
