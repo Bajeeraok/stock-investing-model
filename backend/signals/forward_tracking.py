@@ -54,15 +54,22 @@ def _load_snapshot_mem(eod_dir: Path | None, date_str: str) -> dict | None:
 
 
 def _cap_records_recent(records: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
-    """Keep the most recent observations (records are built newest-first per horizon block)."""
+    """Keep the most recent observations, split evenly across horizons.
+
+    A plain newest-first cap returns only 1- and 5-day rows (20/60-day rows complete weeks later),
+    so the Track filters would show short-horizon stats under every horizon choice."""
     if len(records) <= limit:
         return records
-    sorted_rows = sorted(
-        records,
-        key=lambda r: (str(r.get("as_of_date") or ""), str(r.get("ticker") or "")),
-        reverse=True,
-    )
-    return sorted_rows[:limit]
+    by_h: dict[Any, list[dict[str, Any]]] = {}
+    for r in records:
+        by_h.setdefault(r.get("horizon_days"), []).append(r)
+    per = max(1, limit // max(1, len(by_h)))
+    out: list[dict[str, Any]] = []
+    for rows in by_h.values():
+        rows.sort(key=lambda r: (str(r.get("as_of_date") or ""), str(r.get("ticker") or "")), reverse=True)
+        out.extend(rows[:per])
+    out.sort(key=lambda r: (str(r.get("as_of_date") or ""), str(r.get("ticker") or "")), reverse=True)
+    return out[:limit]
 
 
 def _list_eod_dates_redis() -> list[str]:

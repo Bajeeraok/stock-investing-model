@@ -16,6 +16,7 @@ interface RecordRow {
   horizon_days: number;
   our_signal: string;
   actual_return_pct: number;
+  excess_return_pct?: number | null;
   forward_status?: "pending" | "complete" | null;
   pending_reason?: string | null;
   data_quality?: string | null;
@@ -236,7 +237,11 @@ function filteredForwardStats(rows: RecordRow[]) {
   for (const sig of Object.keys(bySignal)) {
     bySignal[sig].avg /= bySignal[sig].n;
   }
-  return { n, avg, winRate: (100 * wins) / n, bySignal };
+  const ex = complete.map((r) => r.excess_return_pct).filter((v): v is number => v != null);
+  const exAvg = ex.length ? ex.reduce((a, b) => a + b, 0) / ex.length : null;
+  const beat = ex.length ? (100 * ex.filter((v) => v > 0).length) / ex.length : null;
+  const days = new Set(complete.map((r) => r.as_of_date)).size;
+  return { n, avg, winRate: (100 * wins) / n, bySignal, exAvg, beat, days };
 }
 
 export function ForwardTracking({
@@ -257,7 +262,7 @@ export function ForwardTracking({
 }: Props) {
   const [tickerFilter, setTickerFilter] = useState("");
   const [dateRange, setDateRange] = useState<DateRange>("ALL");
-  const [horizonFilter, setHorizonFilter] = useState<number | "">("");
+  const [horizonFilter, setHorizonFilter] = useState<number | "">(20);
   const [signalFilter, setSignalFilter] = useState("");
   const [gateFilter, setGateFilter] = useState<"" | "4" | "0" | "3plus" | "go">("");
   // Defaults to the current gate/band/regime logic version (not "All") so the headline
@@ -452,7 +457,8 @@ export function ForwardTracking({
         </div>
         {(tickerFilter || dateRange !== "ALL" || horizonFilter !== "" || signalFilter !== "" || gateFilter !== "" || versionFilter !== "") && (
           <span className="text-[11px] text-slate-500">
-            Showing {records.length} / {allRecords.length} records
+            Showing {records.length} of {allRecords.length} loaded
+            {meta?.records_total != null && meta.records_total > allRecords.length ? ` (${meta.records_total} total; newest kept per horizon)` : ""}
           </span>
         )}
       </div>
@@ -462,7 +468,7 @@ export function ForwardTracking({
           <span className="text-slate-500 font-medium uppercase tracking-wide">Filtered</span>
           {filterStats ? (
             <>
-              <span>n={filterStats.n}</span>
+              <span>n={filterStats.n} <span className="text-slate-600">({filterStats.days} call days)</span></span>
               <span>
                 Win rate{" "}
                 <span className={filterStats.winRate >= 50 ? "text-emerald-400" : "text-amber-300"}>
@@ -475,6 +481,13 @@ export function ForwardTracking({
                   {fmt(filterStats.avg)}
                 </span>
               </span>
+              {filterStats.exAvg != null && (
+                <span>
+                  vs SPY{" "}
+                  <span className={filterStats.exAvg >= 0 ? "text-emerald-400" : "text-red-400"}>{fmt(filterStats.exAvg)}</span>
+                  {filterStats.beat != null && <span className="text-slate-500"> · beat SPY {filterStats.beat.toFixed(0)}%</span>}
+                </span>
+              )}
               {Object.entries(filterStats.bySignal).slice(0, 4).map(([sig, s]) => (
                 <span key={sig} className="text-slate-400">
                   {sig}: {fmt(s.avg)} <span className="text-slate-600">(n={s.n})</span>

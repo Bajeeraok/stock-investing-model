@@ -60,3 +60,12 @@ def test_get_forward_tracking_includes_meta(monkeypatch, tmp_path):
     assert out["records"]
     assert max(r["as_of_date"] for r in out["records"]) >= dates[-8]
     assert any(r["horizon_days"] == 1 for r in out["records"])
+
+
+def test_cap_records_keeps_every_horizon():
+    rows = [{"as_of_date": f"2026-11-{d:02d}", "ticker": "SPY", "horizon_days": 1} for d in range(1, 29)]
+    rows += [{"as_of_date": f"2026-10-{d:02d}", "ticker": "SPY", "horizon_days": 20} for d in range(1, 10)]
+    capped = _cap_records_recent(rows, 10)
+    assert len(capped) == 10
+    assert sum(r["horizon_days"] == 20 for r in capped) == 5
+    assert capped[0]["as_of_date"] == "2026-11-28"
