@@ -82,8 +82,9 @@ export async function GET(
   const tickerLike = apiPath.startsWith("ticker/");
   const longRunning = dashboardLike || tickerLike; // retry on 5xx for these
 
+  const auth = request.headers.get("Authorization");
   const doFetch = async (): Promise<Response> => {
-    return fetchWithTimeout(url, timeoutMs);
+    return fetchWithTimeout(url, timeoutMs, auth ? { headers: { Authorization: auth } } : undefined);
   };
 
   const backoffMs = [3000, 8000]; // first retry 3s, second 8s
@@ -153,6 +154,8 @@ export async function POST(
   if (contentType && !contentType.includes("multipart/form-data")) {
     headers["Content-Type"] = contentType;
   }
+  const auth = request.headers.get("Authorization");
+  if (auth) headers.Authorization = auth;
 
   try {
     const res = await fetchWithTimeout(backendUrl, timeoutMs, {

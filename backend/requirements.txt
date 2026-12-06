@@ -36,3 +36,6 @@ hmmlearn>=0.3.0           # Hidden Markov Model probabilistic regime detection
 
 # Web Push (Stage 2 browser notifications — optional; subscribe + test endpoints)
 pywebpush>=1.14.0
+# Accounts (email sign-in, per-user watchlists) — Postgres via DATABASE_URL, SQLite fallback
+SQLAlchemy>=2.0.0
+psycopg2-binary>=2.9.9

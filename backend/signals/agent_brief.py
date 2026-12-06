@@ -123,12 +123,18 @@ def _watch_sets(config: dict) -> tuple[set[str], set[str]]:
     return _watchlist_set(config)
 
 
+def user_sets(user: dict) -> tuple[set[str], set[str]]:
+    held = {str(h.get("ticker")).upper() for h in user.get("holdings") or [] if isinstance(h, dict) and h.get("ticker")}
+    return {str(t).upper() for t in user.get("watchlist") or []} | held, held
+
+
 def build_brief(config: dict, *, rows: list[dict] | None = None, data_root: Path | None = None,
-                save: bool = True) -> dict[str, Any]:
+                save: bool = True, watch: set[str] | None = None, held: set[str] | None = None) -> dict[str, Any]:
     rows = rows if rows is not None else _load_rows()
     if not rows:
         return {"as_of": None, "prev_as_of": None, "items": [], "watched": 0, "status": "no_signals"}
-    watch, held = _watch_sets(config)
+    if watch is None or held is None:
+        watch, held = _watch_sets(config)
     as_of = _signal_date(rows)
     curr = compact_state(rows)
     d = _dir(data_root)
@@ -192,7 +198,37 @@ def send_brief(config: dict, *, data_root: Path | None = None) -> dict[str, Any]
         sent = _send_telegram(cfg, body) or _send_push(title, items) or _send_email(cfg, body, subject=f"Thrive Alpha: {title}")
     except Exception:
         logger.exception("[agent-brief] send failed")
-    return {"sent": bool(sent), "count": len(items), "as_of": as_of}
+    return {"sent": bool(sent), "count": len(items), "as_of": as_of, "users": send_user_briefs(data_root=data_root)}
+
+
+def send_user_briefs(*, rows: list[dict] | None = None, data_root: Path | None = None) -> dict[str, int]:
+    """Email each signed-up user the changes on their own list, once per signal date."""
+    out = {"users": 0, "sent": 0}
+    try:
+        from accounts.mailer import app_url, send_email
+        from accounts.store import brief_recipients, mark_brief_sent
+    except Exception:
+        return out
+    rows = rows if rows is not None else _load_rows()
+    try:
+        users = brief_recipients()
+    except Exception:
+        logger.exception("[agent-brief] user list failed")
+        return out
+    for u in users:
+        out["users"] += 1
+        watch, held = user_sets(u)
+        if not watch:
+            continue
+        b = build_brief({}, rows=rows, data_root=data_root, save=False, watch=watch, held=held)
+        if not b.get("prev_as_of") or not b.get("items") or u.get("last_brief") == b.get("as_of"):
+            continue
+        n = len(b["items"])
+        body = brief_text(b) + f"\n\nOpen Thrive Alpha: {app_url()}/?tab=today\nStop these emails: {app_url()}/account"
+        if send_email(u["email"], f"Thrive Alpha: {n} update{'s' if n != 1 else ''} on your stocks", body):
+            mark_brief_sent(u["id"], b["as_of"])
+            out["sent"] += 1
+    return out
 
 
 def _send_push(title: str, items: list[dict]) -> bool:
