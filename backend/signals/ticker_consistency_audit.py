@@ -228,7 +228,7 @@ def rule_stops_targets(d: dict, c: _Collector, row: dict | None) -> None:
             c.add("target_below_price", "warn", f"{mode} target ${tg:.2f} is at/below entry ${fill:.2f}",
                   horizon=h, target=tg, price=p)
         elif tg is not None and tg <= p:
-            c.add("target_below_spot", "info",
+            c.add("target_below_spot", "warn",
                   f"{mode} target ${tg:.2f} is below price ${p:.2f}; only reachable from a pullback fill",
                   horizon=h, target=tg, price=p)
         if sl is not None and tg is not None and sl >= tg:
@@ -762,6 +762,17 @@ def rule_locked_text_scan(d: dict, c: _Collector, row: dict | None) -> None:
               paths=hits[:5])
 
 
+def rule_list_vs_detail_score(d: dict, c: _Collector, row: dict | None) -> None:
+    """The list and the page must show one score, and the list must not call a locked ticker GO-ready."""
+    if row is None:
+        return
+    ls, ds = _f(row.get("score")), _f(d.get("score"))
+    if ls is not None and ds is not None and abs(ls - ds) > 1.0:
+        c.add("list_vs_detail_score", "warn", f"Signals list score {ls:.1f}, ticker page {ds:.1f}", list=ls, detail=ds)
+    if _retail(d).get("entry_mode") == "hard_lock" and str(row.get("readiness_tier") or "").lower() == "go_ready":
+        c.add("go_ready_while_locked", "error", "Signals list / Hunter marks it GO-ready but the page locks new entries")
+
+
 RULES: list[Callable[[dict, _Collector, dict | None], None]] = [
     rule_price_consistency,
     rule_gate_consistency,
@@ -781,7 +792,37 @@ RULES: list[Callable[[dict, _Collector, dict | None], None]] = [
     rule_fair_value,
     rule_earnings_calendar,
     rule_locked_text_scan,
+    rule_list_vs_detail_score,
 ]
+
+
+def audit_served_copy(served: dict, fresh_findings: list[dict], row: dict | None) -> list[dict[str, Any]]:
+    """Errors on the saved copy users are served between rebuilds that the fresh build no longer has."""
+    if not isinstance(served, dict) or not served.get("served_stale"):
+        return []
+    seen = {f["rule"] for f in fresh_findings}
+    return [{**f, "rule": f"served_copy_{f['rule']}", "message": f"Saved copy users see: {f['message']}"}
+            for f in audit_ticker_detail(served, row) if f["severity"] == "error" and f["rule"] not in seen]
+
+
+def audit_best_setups(report: dict, details: list[dict]) -> list[dict[str, Any]]:
+    """Best setups / weekly plan picks must be enterable on the ticker page."""
+    modes = {str(d.get("ticker") or "").upper(): _retail(d).get("entry_mode") for d in details if isinstance(d, dict)}
+    out = []
+    for m, mv in ((report or {}).get("modes") or {}).items():
+        for r in (mv or {}).get("picks") or []:
+            t = str(r.get("ticker") or "").upper()
+            if modes.get(t) == "hard_lock":
+                out.append({"ticker": t, "rule": "best_setup_while_locked", "severity": "error",
+                            "message": f"Best setups ({m}) lists {t} but its page locks new entries", "values": {"mode": m}})
+    return out
+
+
+def mark_repeats(findings: list[dict], prev: dict | None) -> None:
+    """Tag each finding with how many nightly reports in a row have had it (1 = new tonight)."""
+    nights = {(f.get("ticker"), f.get("rule")): int(f.get("nights") or 1) for f in (prev or {}).get("findings") or []}
+    for f in findings:
+        f["nights"] = nights.get((f["ticker"], f["rule"]), 0) + 1
 
 
 def audit_ticker_detail(detail: dict, list_row: dict | None = None) -> list[dict[str, Any]]:
@@ -807,11 +848,13 @@ def summarize(findings: Iterable[dict[str, Any]], tickers: list[str]) -> dict[st
         if f["ticker"] not in r["tickers"]:
             r["tickers"].append(f["ticker"])
     sev = {s: sum(1 for f in findings if f["severity"] == s) for s in ("error", "warn", "info")}
+    repeat = {s: sum(1 for f in findings if f["severity"] == s and int(f.get("nights") or 1) > 1) for s in ("error", "warn")}
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "n_tickers": len(tickers),
         "tickers": tickers,
         "counts": sev,
+        "repeat_counts": repeat,
         "by_rule": sorted(by_rule.values(), key=lambda r: ({"error": 0, "warn": 1, "info": 2}[r["severity"]], -r["count"])),
         "findings": findings,
     }
@@ -888,7 +931,9 @@ def error_alert_text(report: dict) -> tuple[str, str] | None:
         rules[f["rule"]] = rules.get(f["rule"], 0) + 1
     top = ", ".join(f"{k} {v}" for k, v in sorted(rules.items(), key=lambda kv: -kv[1])[:3])
     names = ", ".join(tickers[:MAX_ALERT_TICKERS]) + (f" +{len(tickers) - MAX_ALERT_TICKERS} more" if len(tickers) > MAX_ALERT_TICKERS else "")
-    return f"Model audit: {len(errs)} errors on {len(tickers)} tickers", f"{names}. Top: {top}. See Analysis → Ticker audit."
+    rep = [f for f in errs if int(f.get("nights") or 1) > 1]
+    tail = f" {len(rep)} unfixed from earlier nights (longest {max(int(f['nights']) for f in rep)} nights)." if rep else ""
+    return f"Model audit: {len(errs)} errors on {len(tickers)} tickers", f"{names}. Top: {top}.{tail} See Analysis → Ticker audit."
 
 
 def publish_error_alert(report: dict) -> bool:
@@ -943,11 +988,17 @@ def run_ticker_consistency_audit(tickers: list[str] | None = None, config: dict 
         for t in tickers:
             PROGRESS["done"] += 1
             try:
+                served = get_ticker_detail(t, config, allow_stale=True)
+            except Exception:
+                served = None
+            try:
                 detail = get_ticker_detail(t, config, allow_stale=False)
             except Exception as exc:
                 detail = {"ticker": t, "error": str(exc)[:200]}
             row = rows.get(t) or _signal_row_from_dashboard_cache(t)
-            findings.extend(audit_ticker_detail(detail, row))
+            fresh = audit_ticker_detail(detail, row)
+            findings.extend(fresh)
+            findings.extend(audit_served_copy(served, fresh, row))
             details.append(detail)
             try:
                 import asyncio
@@ -961,6 +1012,16 @@ def run_ticker_consistency_audit(tickers: list[str] | None = None, config: dict 
         fvs = {str(dt.get("ticker") or "").upper(): fv for dt in details if (fv := fair_value_inputs(dt))}
         prev = load_latest_report() or {}
         findings.extend(fair_value_jumps(prev.get("fair_values") or {}, fvs))
+        bs = None
+        if full_universe:
+            try:
+                from signals.best_setups import build_report
+
+                bs = build_report(details)
+                findings.extend(audit_best_setups(bs, details))
+            except Exception:
+                logger.exception("[ticker-audit] best setups check failed")
+        mark_repeats(findings, prev if full_universe else None)
         report = summarize(findings, list(tickers))
         report["duration_s"] = round(time.time() - t0, 1)
         report["fair_values"] = fvs if full_universe else {**(prev.get("fair_values") or {}), **fvs}
@@ -976,7 +1037,7 @@ def run_ticker_consistency_audit(tickers: list[str] | None = None, config: dict 
             try:
                 from signals.best_setups import build_report, publish_new_picks, save_report
 
-                bs = build_report(details)
+                bs = bs or build_report(details)
                 save_report(bs)
                 publish_new_picks(bs)
                 from research.alerts import publish_safely
