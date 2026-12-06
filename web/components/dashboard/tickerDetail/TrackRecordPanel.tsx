@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { History } from "lucide-react";
-import { earliestAvailableHorizon, useTickerTrackRecord, type TrackRecordHorizonStats } from "@/lib/useTickerTrackRecord";
+import { earliestAvailableHorizon, useTickerTrackRecord, type AfterCallsTable, type TrackRecordHorizonStats } from "@/lib/useTickerTrackRecord";
 import { fmtPct } from "./ReferenceDetailGrid";
 import LatestModelDailyCard from "../LatestModelDailyCard";
 import TrackErrorCard from "./TrackErrorCard";
@@ -16,6 +16,80 @@ function shortDay(iso: string | null | undefined): string {
 
 function fmtPrice(n: number | null | undefined): string {
   return n == null || !Number.isFinite(n) ? "—" : `$${n.toFixed(2)}`;
+}
+
+const CALL_LABEL = { buy: "BUY / ADD", hold: "HOLD", sell: "TRIM / SELL" } as const;
+const HORIZON_LABEL: Record<string, string> = { "5": "1 week later", "20": "1 month later", "60": "3 months later" };
+const MIN_N = 10;
+
+function pctCls(v: number | null | undefined): string {
+  return v == null ? "text-slate-500" : v >= 0 ? "text-emerald-400" : "text-red-400";
+}
+
+function AfterCallsCard({ table, ticker }: { table: AfterCallsTable; ticker: string }) {
+  const groups = (["buy", "hold", "sell"] as const).filter((g) => table.by_call[g] && Object.keys(table.by_call[g]!).length);
+  const [group, setGroup] = useState<(typeof groups)[number] | undefined>(groups[0]);
+  if (!groups.length || !group) return null;
+  const cells = table.by_call[group] ?? {};
+  const hs = table.horizons.map(String).filter((h) => cells[h]);
+  const first = hs.map((h) => cells[h]?.first_date).filter(Boolean).sort()[0];
+  const rows: { label: string; key: "avg_return_pct" | "avg_vs_spy_pct" | "rose_pct" | "beat_spy_pct"; pct: boolean }[] = [
+    { label: "Average move", key: "avg_return_pct", pct: true },
+    { label: "Average vs SPY", key: "avg_vs_spy_pct", pct: true },
+    { label: "Rose", key: "rose_pct", pct: false },
+    { label: "Beat SPY", key: "beat_spy_pct", pct: false },
+  ];
+  return (
+    <div className="rounded-xl border border-td-line bg-td-surface2/40 p-3 space-y-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-[13px] font-semibold text-slate-200">What happened after our past calls on {ticker}</p>
+        <div className="flex gap-1">
+          {groups.map((g) => (
+            <button key={g} type="button" onClick={() => setGroup(g)}
+              className={`rounded-full px-2 py-0.5 text-[12px] border ${g === group ? "border-td-info/60 text-td-info" : "border-td-line text-slate-500 hover:text-slate-300"}`}>
+              {CALL_LABEL[g]}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-[13px]">
+          <thead>
+            <tr className="text-left text-slate-500">
+              <th className="py-1 pr-3 font-medium" />
+              {hs.map((h) => <th key={h} className="py-1 pr-3 font-medium">{HORIZON_LABEL[h] ?? `${h} days`}</th>)}
+            </tr>
+          </thead>
+          <tbody className="font-mono">
+            {rows.map((r) => (
+              <tr key={r.key} className="border-t border-td-line/60">
+                <td className="py-1 pr-3 font-sans text-slate-400">{r.label}</td>
+                {hs.map((h) => {
+                  const v = cells[h]?.[r.key];
+                  return (
+                    <td key={h} className={`py-1 pr-3 ${r.pct ? pctCls(v) : "text-slate-200"}`}>
+                      {v == null ? "—" : r.pct ? fmtPct(v) : `${Math.round(v)}%`}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+            <tr className="border-t border-td-line/60">
+              <td className="py-1 pr-3 font-sans text-slate-400">Days counted</td>
+              {hs.map((h) => {
+                const n = cells[h]?.n ?? 0;
+                return <td key={h} className={`py-1 pr-3 ${n < MIN_N ? "text-amber-400" : "text-slate-200"}`}>{n}{n < MIN_N ? " · small" : ""}</td>;
+              })}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="text-[12px] text-slate-500 leading-relaxed">
+        Live calls only (no backtest), all model versions{first ? `, since ${shortDay(first)}` : ""}. Each day the call stood counts once, so
+        nearby days overlap. Trading costs are not deducted. Past results don&apos;t predict the next call.
+      </p>
+    </div>
+  );
 }
 
 /**
@@ -92,6 +166,8 @@ export default function TrackRecordPanel({ ticker }: { ticker: string }) {
           this fills in as new EOD snapshots accumulate.
         </p>
       )}
+
+      {data?.after_calls && <AfterCallsCard table={data.after_calls} ticker={ticker} />}
 
       {data && <LossScorecardCard data={data} />}
 

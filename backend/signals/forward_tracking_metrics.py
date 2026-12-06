@@ -432,6 +432,47 @@ def aggregate_horizon_stats(
     return out
 
 
+AFTER_CALLS_HORIZONS: tuple[int, ...] = (5, 20, 60)
+
+
+def _call_group(sig: str) -> str:
+    s = (sig or "").upper()
+    if "ADD" in s or "BUY" in s:
+        return "buy"
+    if "TRIM" in s or "REDUCE" in s or "SELL" in s or s in TRIM_SIGNALS:
+        return "sell"
+    return "hold"
+
+
+def build_after_calls_table(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """What happened after each past call type on one ticker (all model versions), per horizon:
+    average return, average vs SPY, how often it rose and how often it beat SPY, plus n."""
+    out: dict[str, dict[str, Any]] = {}
+    for r in _quality_rows(rows):
+        h = r.get("horizon_days")
+        if h not in AFTER_CALLS_HORIZONS or r.get("forward_status") != "complete":
+            continue
+        if r.get("actual_return_pct") is None:
+            continue
+        g = _call_group(str(r.get("our_signal") or r.get("signal") or ""))
+        out.setdefault(g, {}).setdefault(str(h), []).append(r)
+    table: dict[str, Any] = {}
+    for g, by_h in out.items():
+        table[g] = {}
+        for h, rs in by_h.items():
+            rets = [float(r["actual_return_pct"]) for r in rs]
+            ex = [float(r["excess_return_pct"]) for r in rs if r.get("excess_return_pct") is not None]
+            table[g][h] = {
+                "n": len(rets),
+                "avg_return_pct": round(sum(rets) / len(rets), 2),
+                "rose_pct": round(100.0 * sum(1 for x in rets if x > 0) / len(rets), 1),
+                "avg_vs_spy_pct": round(sum(ex) / len(ex), 2) if ex else None,
+                "beat_spy_pct": round(100.0 * sum(1 for x in ex if x > 0) / len(ex), 1) if ex else None,
+                "first_date": min(str(r.get("as_of_date") or "") for r in rs) or None,
+            }
+    return {"horizons": list(AFTER_CALLS_HORIZONS), "by_call": table}
+
+
 LOSS_SCORECARD_MIN_N = 10
 LOSS_SCORECARD_HORIZONS: tuple[int, ...] = (5, 20)
 

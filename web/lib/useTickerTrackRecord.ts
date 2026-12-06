@@ -161,6 +161,20 @@ export interface LossScorecard {
   exits_status?: "too_few" | "costing" | "ok";
 }
 
+export interface AfterCallsCell {
+  n: number;
+  avg_return_pct: number;
+  rose_pct: number;
+  avg_vs_spy_pct: number | null;
+  beat_spy_pct: number | null;
+  first_date: string | null;
+}
+
+export interface AfterCallsTable {
+  horizons: number[];
+  by_call: Partial<Record<"buy" | "hold" | "sell", Record<string, AfterCallsCell>>>;
+}
+
 export interface TrackRecordResponse {
   latest_model_daily?: LatestModelDaily | null;
   available: boolean;
@@ -174,6 +188,7 @@ export interface TrackRecordResponse {
   legacy?: TrackRecordHorizonStats | null;
   by_horizon?: Record<string, { current?: TrackRecordHorizonStats | null; legacy?: TrackRecordHorizonStats | null }> | null;
   daily_trades?: DailyTradeRow[] | null;
+  after_calls?: AfterCallsTable | null;
   loss_scorecard?: Record<string, { current?: LossScorecard | null; all?: LossScorecard | null }> | null;
   error_summary?: {
     horizon_days: number;

@@ -972,6 +972,7 @@ def _build_by_ticker_index(
         build_loss_scorecards,
         build_prob_calibration,
         build_ticker_track_record,
+        build_after_calls_table,
         build_ticker_track_record_all_horizons,
     )
 
@@ -993,6 +994,7 @@ def _build_by_ticker_index(
             track["by_horizon"] = build_ticker_track_record_all_horizons(
                 rows, tk, current_model_version=MODEL_VERSION
             ).get("by_horizon")
+            track["after_calls"] = build_after_calls_table(rows)
         except Exception as e:
             logger.debug("by_ticker %s: %s", tk, e)
             continue
