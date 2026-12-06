@@ -211,7 +211,6 @@ export function ValuationDeck({
             )}
           </p>
         )}
-        {s?.ratings && <AnalystRatingBar ratings={s.ratings} compact />}
         {showHouse && deck.house?.min_price_to_buy != null && (
           <p className="text-[13px] text-emerald-200/80">
             Full size ≤ {fmtLevel(deck.house.min_price_to_buy)} · see Owner for tiers
