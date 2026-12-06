@@ -25,11 +25,10 @@ export function PortfolioHoldings({
   const sorted = [...holdings].sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
   const hasAccounts = !hideAccountColumn && holdings.some((h) => h.account);
   const hasGainLoss = holdings.some((h) => h.gain_loss != null);
-  const hasActionToday = holdings.some((h) => h.action_today);
   return (
     <div className="rounded-xl border border-slate-700 overflow-hidden">
       <div className="overflow-x-auto [-webkit-overflow-scrolling:touch]">
-        <table className={clsx("w-full border-collapse text-sm", hasActionToday ? "min-w-[960px]" : "min-w-[720px]")}>
+        <table className={clsx("w-full border-collapse text-sm", "min-w-[720px]")}>
           <thead>
             <tr className="text-left text-slate-400">
               {hasAccounts && (
@@ -62,14 +61,6 @@ export function PortfolioHoldings({
               </th>
               <th className="sticky top-0 z-[20] px-3 py-2.5 font-medium bg-slate-800/95 backdrop-blur-sm border-b border-slate-700">Regime</th>
               <th className="sticky top-0 z-[20] px-3 py-2.5 font-medium bg-slate-800/95 backdrop-blur-sm border-b border-slate-700">Suggestion</th>
-              {hasActionToday && (
-                <th
-                  className="sticky top-0 z-[20] px-3 py-2.5 font-medium bg-slate-800/95 backdrop-blur-sm border-b border-slate-700 max-w-[14rem]"
-                  title="Single-line cue: confidence/score, regime, suggestion, earnings if soon"
-                >
-                  Today
-                </th>
-              )}
             </tr>
           </thead>
           <tbody>
@@ -159,29 +150,15 @@ export function PortfolioHoldings({
                 </td>
                 <td className="px-3 py-2.5 text-slate-300">
                   {h.suggestion}
-                  {h.action && (
-                    <span
-                      className={clsx(
-                        "ml-2 inline-flex items-center px-2 py-0.5 rounded text-[13px] font-medium",
-                        (h.action === "STRONG BUY" || h.action === "BUY") && "bg-emerald-500/15 text-emerald-300",
-                        (h.action === "HOLD / WATCH") && "bg-slate-500/20 text-slate-300",
-                        (h.action === "REDUCE") && "bg-amber-500/15 text-amber-300",
-                        (h.action === "AVOID") && "bg-red-500/15 text-red-300"
-                      )}
-                      title="7-layer engine action"
-                    >
-                      {h.action}
+                  {(h.action || h.action_today) && (
+                    <span className="block text-[12px] text-slate-500 mt-0.5" title={h.action_today ?? undefined}>
+                      New money: {h.action ? h.action.replace("HOLD / WATCH", "watch").toLowerCase() : "—"}
                     </span>
                   )}
                   {h.gain_loss_pct != null && h.gain_loss_pct >= 20 && (
                     <span className="block text-[13px] text-amber-400/90 mt-0.5" title="Consider holding 12+ months for long-term capital gains treatment (taxable accounts).">LTCG note                    </span>
                   )}
                 </td>
-                {hasActionToday && (
-                  <td className="px-3 py-2.5 text-[13px] text-slate-400 max-w-[14rem] align-top">
-                    {h.action_today ? <span className="text-slate-300 leading-snug">{h.action_today}</span> : "—"}
-                  </td>
-                )}
               </tr>
             ))}
           </tbody>

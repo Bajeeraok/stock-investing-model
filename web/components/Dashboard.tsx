@@ -18,6 +18,7 @@ import { LIVE_SCORE_LINE } from "@/lib/modelSemantics";
 import { OvernightMoves } from "@/components/dashboard/OvernightMoves";
 import { formatSnapshotAge, formatSnapshotEt, formatFreshnessLabel, isUsEquityRth, offHoursLabel } from "@/lib/dashboardCache";
 import { clsx } from "clsx";
+import { SectorAllocationBars } from "@/components/dashboard/SectorAllocationBars";
 import { mergeHoldings, PortfolioExitLevels, PortfolioHeader, PortfolioRiskSummary } from "@/components/dashboard/PortfolioSlim";
 import {
   AddTickerBar,
@@ -1482,9 +1483,10 @@ export function Dashboard({ data, onRefresh, loading, isRefreshing = false, stal
                   />
                   <PortfolioRiskSummary report={selectedReport} holdings={mergedHoldings} />
                   <PortfolioRegimeStrip counts={selectedReport?.regime_counts} />
+                  <SectorAllocationBars sectors={selectedReport?.sector_allocation} />
                 </div>
               </div>
-              <ToggleSection id="portfolio-doctor" title="Portfolio Doctor — allocation by risk profile" icon={<Target />} badge={doctorRecs?.[selectedPortfolio]?.trim?.length || undefined} defaultOpen>
+              <ToggleSection id="portfolio-doctor" title="Portfolio Doctor — allocation by risk profile" icon={<Target />} badge={doctorRecs?.[selectedPortfolio]?.trim?.length || undefined} defaultOpen={false}>
                 <div className="space-y-4">
                   <RiskProfileSelector value={riskProfile} onChanged={onRiskProfileChanged} />
                   {oppBundleEnabled && data.opportunities_deferred === true && oppLoading && (
