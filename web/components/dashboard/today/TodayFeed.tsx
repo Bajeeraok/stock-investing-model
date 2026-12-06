@@ -243,7 +243,7 @@ export function MyBookCard({
     const prev = merged.get(k);
     merged.set(k, prev ? { ...prev, value: (prev.value ?? 0) + (h.value ?? 0) } : h);
   }
-  const needsAction = (h: PortfolioHolding) => /TRIM|REDUCE|SELL|AVOID|ADD|BUY/i.test(h.action || h.suggestion || "");
+  const needsAction = (h: PortfolioHolding) => /TRIM|REDUCE|SELL|AVOID|ADD|BUY/i.test(h.suggestion || h.action || "");
   const all = Array.from(merged.values()).sort(
     (a, b) => Number(needsAction(b)) - Number(needsAction(a)) || (b.value ?? 0) - (a.value ?? 0),
   );
@@ -263,7 +263,7 @@ export function MyBookCard({
       <div className="flex flex-wrap gap-2">
         {sorted.map((h) => {
           const d = scoreDelta.get(h.ticker.toUpperCase());
-          const act = (h.action || h.suggestion || "Hold").replace(/^CONSIDER\s+/i, "");
+          const act = (h.suggestion || h.action || "Hold").replace(/^CONSIDER\s+/i, "");
           const actLabel = titleCase(act.split(/[\s/]/)[0] || "Hold");
           const trim = /TRIM|REDUCE|SELL|AVOID/i.test(act);
           return (

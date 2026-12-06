@@ -1212,7 +1212,9 @@ export function Dashboard({ data, onRefresh, loading, isRefreshing = false, stal
                 onOpen={() => openMore("markets")}
                 cautions={(data.guidelines ?? []).map((g) => g.text)}
               />
-              <MarketReversalBanner overlay={data.market_reversal_overlay} />
+              {data.market_reversal_overlay?.label && data.market_reversal_overlay.label !== "normal" && (
+                <MarketReversalBanner overlay={data.market_reversal_overlay} />
+              )}
               {degradedMode && <DegradedDataBanner degradedMode={degradedMode} sources={degradedSources} compact />}
               <div className="grid gap-4 xl:grid-cols-2 items-start">
                 <div className="space-y-4 min-w-0">
