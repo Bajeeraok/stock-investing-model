@@ -217,6 +217,16 @@ def _run_after_hours_earnings_job(slot: str) -> None:
         logger.exception("[market-scheduler] after-hours %s job failed", slot)
 
 
+def _run_overnight_job() -> None:
+    try:
+        from signals.overnight_moves import run_overnight_snapshot
+
+        r = run_overnight_snapshot()
+        logger.info("[market-scheduler] overnight feed=%s items=%d", r.get("feed_available"), len(r.get("items") or []))
+    except Exception:
+        logger.exception("[market-scheduler] overnight job failed")
+
+
 # Earnings-day after-hours quote pass (Mon–Fri ET); skipped when no names report today
 AFTER_HOURS_EARNINGS_TIMES_ET: tuple[tuple[str, int, int], ...] = (
     ("430pm", 16, 30),
@@ -365,6 +375,21 @@ def start() -> None:
             max_instances=1,
             coalesce=True,
             misfire_grace_time=900,
+        )
+
+    # Overnight session marks (display + ≥5% heads-up only): Sun–Thu 21:00–23:30, Mon–Fri 00:00–03:30 ET
+    for jid, hours, dow in (("overnight_eve", "21-23", "sun-thu"), ("overnight_morn", "0-3", "mon-fri")):
+        _scheduler.add_job(
+            _run_overnight_job,
+            "cron",
+            minute="5,35",
+            hour=hours,
+            day_of_week=dow,
+            id=jid,
+            replace_existing=True,
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=600,
         )
 
     _scheduler.start()

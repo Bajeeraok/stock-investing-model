@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Info, Clock } from "lucide-react";
 import { clsx } from "clsx";
-import { formatSnapshotAge, formatSnapshotEt, snapshotAgeTone, isUsEquityRth } from "@/lib/dashboardCache";
+import { formatSnapshotAge, formatSnapshotEt, snapshotAgeTone, isUsEquityRth, offHoursLabel } from "@/lib/dashboardCache";
 
 export type DataFreshness = {
   as_of_et?: string;
@@ -72,7 +72,7 @@ function SnapshotMetaLine({
         <span className="font-mono text-slate-200">{signalsLabel}</span>
         {!isUsEquityRth() && (
           <span className="text-[11px] uppercase tracking-wide font-semibold text-slate-400 border border-slate-600/60 bg-slate-800/60 px-1.5 py-0.5 rounded">
-            After close
+            {offHoursLabel()}
           </span>
         )}
         {data.serving_stale && (

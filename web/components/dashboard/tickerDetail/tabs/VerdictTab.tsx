@@ -4,6 +4,7 @@
  * Verdict tab body — extracted from TickerDetailModal (P4 tab-file split).
  * Plain sentence → unlocks → R:R / catalyst → hit rate → actions.
  */
+import { OvernightMoves } from "@/components/dashboard/OvernightMoves";
 import React from "react";
 import { clsx } from "clsx";
 import { AlertCircle, ChevronDown, ChevronRight, HelpCircle, Zap } from "lucide-react";
@@ -139,6 +140,7 @@ export function VerdictTab({ ctx }: { ctx: TabCtx }) {
   <EarningsSoonLine et={priceTargets?.earnings_target} onOpen={() => setModalTab("why")} />
   <RecheckLine r={(detail as any).recheck_level} />
   <DayRangeCard data={detail.day_range} price={effectivePrice} ticker={detail.ticker} />
+  <OvernightMoves ticker={detail.ticker} />
   <OutlookCard ticker={detail.ticker} modelHorizons={(detail as any).investor_summary?.horizons} />
   <BusinessSignsCard ticker={detail.ticker} />
   <ProtectModeCard data={detail.investor_summary?.protect_mode} />

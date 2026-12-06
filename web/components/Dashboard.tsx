@@ -15,7 +15,8 @@ import type {
   PortfolioDoctorRecommendation,
 } from "@/app/page";
 import { LIVE_SCORE_LINE } from "@/lib/modelSemantics";
-import { formatSnapshotAge, formatSnapshotEt, formatFreshnessLabel, isUsEquityRth } from "@/lib/dashboardCache";
+import { OvernightMoves } from "@/components/dashboard/OvernightMoves";
+import { formatSnapshotAge, formatSnapshotEt, formatFreshnessLabel, isUsEquityRth, offHoursLabel } from "@/lib/dashboardCache";
 import { clsx } from "clsx";
 import { mergeHoldings, PortfolioExitLevels, PortfolioHeader, PortfolioRiskSummary } from "@/components/dashboard/PortfolioSlim";
 import {
@@ -1134,8 +1135,8 @@ export function Dashboard({ data, onRefresh, loading, isRefreshing = false, stal
               }
             >
               {data.data_freshness?.quotes_updated_at || data.data_freshness?.signals_updated_at
-                ? `${isUsEquityRth() ? "" : "After close · "}Prices ${formatFreshnessLabel(data.data_freshness?.quotes_updated_at ?? undefined) || "—"} · Signals ${formatFreshnessLabel(data.data_freshness?.signals_updated_at ?? undefined) || "—"}`
-                : `${isUsEquityRth() ? "Snapshot" : "After close"} ${formatFreshnessLabel(snapshotIso) || snapshotAge || "—"}`}
+                ? `${isUsEquityRth() ? "" : `${offHoursLabel()} · `}Prices ${formatFreshnessLabel(data.data_freshness?.quotes_updated_at ?? undefined) || "—"} · Signals ${formatFreshnessLabel(data.data_freshness?.signals_updated_at ?? undefined) || "—"}`
+                : `${isUsEquityRth() ? "Snapshot" : offHoursLabel()} ${formatFreshnessLabel(snapshotIso) || snapshotAge || "—"}`}
               {refreshAgo ? ` · fetched ${refreshAgo}` : ""}
             </span>
           )}
@@ -1869,6 +1870,7 @@ export function Dashboard({ data, onRefresh, loading, isRefreshing = false, stal
                     )}
                   </div>
                   {data.data_freshness && <DataFreshnessBar data={data.data_freshness} />}
+                  <OvernightMoves />
                   {degradedMode && <DegradedDataBanner degradedMode={degradedMode} sources={degradedSources} />}
                   {fmpPlanStatus && <FMPPlanStatus status={fmpPlanStatus} />}
                   <ModelHealthStrip

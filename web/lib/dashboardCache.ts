@@ -80,6 +80,26 @@ export function parseSnapshotDate(iso: string | null | undefined): Date | null {
 }
 
 
+/** Overnight session (23/5): Sun–Thu from 21:00, Mon–Fri before 04:00 America/New_York. */
+export function isUsOvernightSession(nowMs = Date.now()): boolean {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    weekday: "short",
+    hour: "numeric",
+    hour12: false,
+  }).formatToParts(new Date(nowMs));
+  const weekday = parts.find((p) => p.type === "weekday")?.value ?? "";
+  const hour = parseInt(parts.find((p) => p.type === "hour")?.value ?? "0", 10) % 24;
+  if (hour >= 21) return ["Sun", "Mon", "Tue", "Wed", "Thu"].includes(weekday);
+  if (hour < 4) return ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(weekday);
+  return false;
+}
+
+/** Status label outside regular hours: "Overnight session" 9 PM–4 AM ET, else "After close". */
+export function offHoursLabel(nowMs = Date.now()): string {
+  return isUsOvernightSession(nowMs) ? "Overnight session" : "After close";
+}
+
 /** US equities RTH: Mon–Fri 09:30–16:00 America/New_York. */
 export function isUsEquityRth(nowMs = Date.now()): boolean {
   const parts = new Intl.DateTimeFormat("en-US", {

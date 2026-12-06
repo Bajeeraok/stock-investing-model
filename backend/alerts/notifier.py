@@ -73,6 +73,23 @@ def send_retail_digest(
     return _send_email(alerts_cfg, body, subject="Stock Model: Daily Digest")
 
 
+def send_overnight_heads_up(config: dict, items: list[dict]) -> bool:
+    """Heads-up when a tracked name moves ≥5% in the overnight session. Not a stop or trade signal."""
+    alerts_cfg = config.get("alerts", {}) or {}
+    if not alerts_cfg or not items:
+        return False
+    lines = ["OVERNIGHT HEADS-UP (9 PM–4 AM ET session)"]
+    for i in items:
+        lines.append(f"  {i['ticker']:6} {i['change_pct']:+.1f}% vs close (${i['mark_price']:.2f})")
+    lines.append("Thin trading; stops and buy/sell levels still use regular-session prices.")
+    body = "\n".join(lines)
+    if _send_telegram(alerts_cfg, body):
+        return True
+    if _send_web_push(alerts_cfg, body):
+        return True
+    return _send_email(alerts_cfg, body, subject="Stock Model: Overnight heads-up")
+
+
 def send_alert_digest(story_changes: list[dict], config: dict, full_report: str | None = None) -> bool:
     """
     Send digest when story changes occur. Returns True if sent, False otherwise.

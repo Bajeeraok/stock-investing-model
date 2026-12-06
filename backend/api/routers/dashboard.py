@@ -3916,6 +3916,17 @@ async def get_after_hours_snapshot(refresh: bool = Query(False)):
     )
 
 
+@router.get("/overnight/snapshot")
+async def get_overnight_snapshot(refresh: bool = Query(False)):
+    """Overnight-session (9 PM–4 AM ET) marks vs last close for holdings ∪ watchlist. Display only."""
+    from signals.overnight_moves import load_overnight_snapshot, run_overnight_snapshot
+
+    if refresh:
+        return jsonable_encoder(run_overnight_snapshot())
+    snap = load_overnight_snapshot()
+    return jsonable_encoder(snap or {"feed_available": False, "items": []})
+
+
 def _premarket_with_catalysts(data: dict) -> dict:
     """Attach P0 market catalyst board (calendar, tensions, FOMC stats) to pre-market payload."""
     try:
