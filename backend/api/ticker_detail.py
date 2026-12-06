@@ -949,6 +949,8 @@ def _fetch_ticker_detail_impl(ticker: str, config: dict) -> dict:
 
     if conf_snapshot_for_request:
         response["confidence"] = conf_snapshot_for_request
+    cap_preflight_when_locked(response)
+    _record_page_gates(response)
 
     logger.info(
         "[ticker_detail] %s completed in %.0f ms (cache miss path)",
@@ -1977,6 +1979,86 @@ def cap_buy_verdicts_when_locked(investor_out: dict) -> None:
     if _capped(investor_out.get("overall_verdict")):
         investor_out["model_overall_verdict"] = investor_out["overall_verdict"]
         investor_out["overall_verdict"] = "WATCH"
+
+    until = _locked_until_phrase(ra)
+    oa = investor_out.get("one_answer")
+    if isinstance(oa, dict) and (_capped(oa.get("verdict")) or oa.get("action_today") in ("enter_now", "wait_for_pullback")):
+        oa["model_verdict"] = oa.get("verdict")
+        oa["model_headline"] = oa.get("headline")
+        oa["model_action_today"] = oa.get("action_today")
+        oa["verdict"] = "WATCH"
+        oa["action_today"] = "hold"
+        ez = ((investor_out.get("horizons") or {}).get("short") or {}).get("entry_zone") or {}
+        lo, hi = _safe_float(ez.get("low")), _safe_float(ez.get("high"))
+        zone = f" Buy zone once it does: ${lo:.2f}–${hi:.2f}." if lo and hi and until else ""
+        oa["headline"] = f"WATCH: entries locked{(' until ' + until) if until else ''}.{zone}"
+    tr = investor_out.get("trade_roadmap")
+    if isinstance(tr, dict) and _capped(tr.get("display_verdict")):
+        tr["model_display_verdict"] = tr["display_verdict"]
+        tr["display_verdict"] = "WATCH"
+    ir = investor_out.get("investor_roadmap")
+    if isinstance(ir, dict) and ir.get("action_today") == "add":
+        ir["model_action_today"] = "add"
+        ir["action_today"] = "hold"
+
+
+_LOCK_GATE_NAMES = {"valuation": "valuation", "regime": "trend weather", "momentum": "momentum", "ml": "ML odds"}
+
+
+def _locked_until_phrase(ra: dict) -> str:
+    """'momentum clears' / 'momentum and ML odds clear' from the failing primary gates; '' when none fail."""
+    names = [
+        _LOCK_GATE_NAMES[g["id"]]
+        for g in (ra.get("gates") or [])
+        if isinstance(g, dict) and g.get("id") in _LOCK_GATE_NAMES and not g.get("pass")
+    ]
+    if not names:
+        return ""
+    if len(names) == 1:
+        return f"{names[0]} clears"
+    return f"{', '.join(names[:-1])} and {names[-1]} clear"
+
+
+def cap_preflight_when_locked(response: dict) -> None:
+    """Staging playbook must not say 'Deploy' while entry gates lock new entries."""
+    inv = response.get("investor_summary") or {}
+    ra = inv.get("retail_action") or {}
+    conf = response.get("confidence")
+    if ra.get("entry_mode") != "hard_lock" or not isinstance(conf, dict):
+        return
+    pf = conf.get("pre_flight")
+    if not isinstance(pf, dict) or "deploy" not in str(pf.get("current_action") or "").lower():
+        return
+    until = _locked_until_phrase(ra)
+    pf = dict(pf)
+    pf["model_current_action"] = pf.get("current_action")
+    pf["model_position_size"] = pf.get("position_size")
+    pf["current_action"] = (
+        f"Stage 0 — wait. Entries locked{(' until ' + until) if until else ''}; the staging plan applies after that."
+    )
+    pf["position_size"] = "0%"
+    conf = dict(conf)
+    conf["pre_flight"] = pf
+    response["confidence"] = conf
+
+
+def _record_page_gates(response: dict) -> None:
+    ra = (response.get("investor_summary") or {}).get("retail_action") or {}
+    primary = [g for g in (ra.get("gates") or []) if isinstance(g, dict) and g.get("id") in _LOCK_GATE_NAMES]
+    if not primary:
+        return
+    try:
+        from signals.page_gate_cache import record
+
+        record(
+            str(response.get("ticker") or ""),
+            passed=sum(1 for g in primary if g.get("pass")),
+            total=len(primary),
+            entry_mode=ra.get("entry_mode"),
+            price=_safe_float(response.get("current_price")),
+        )
+    except Exception:
+        pass
 
 
 # VIX thresholds shared across roadmap helpers (change here to affect all three uses)

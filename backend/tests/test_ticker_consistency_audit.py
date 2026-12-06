@@ -224,3 +224,12 @@ def test_valuation_gate_mismatch_is_info_when_both_at_bar():
     f = _val_finding(100.0, "Partial MOS (14.2% below LT band — need 14.5% required, T1)",
                      "Sufficient MOS (14.6% below fair value vs 14.5% required, T1)")
     assert f["severity"] == "info"
+
+
+def test_locked_buy_wording_and_list_gate_mismatch():
+    d = _detail()
+    d["investor_summary"]["one_answer"] = {"headline": "BUY: Above the zone, trend intact. Buy part now"}
+    d["investor_summary"]["investor_roadmap"] = {"action_today": "add"}
+    d["confidence"] = {"pre_flight": {"current_action": "ML/Pattern confirming. Deploy Stage 2 (additional 35%)."}}
+    r = _rules(audit_ticker_detail(d, {"entry_mode": "hard_lock", "gates_passed": 3}))
+    assert {"headline_buy_while_locked", "staging_deploy_while_locked", "roadmap_add_while_locked", "list_vs_detail_gates"} <= r

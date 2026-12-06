@@ -87,3 +87,15 @@ def test_confidence_layers_merge():
     )
     ids = {f["id"] for f in out["factors"]}
     assert "fundamental_score" in ids or "valuation" in ids
+
+
+def test_hard_lock_reason_names_failing_gate_not_mos():
+    from signals.signal_reason_summary import _build_headline
+
+    gates = [{"id": "valuation", "pass": True}, {"id": "regime", "pass": True},
+             {"id": "momentum", "pass": False, "detail": "Pattern weak (23/100)"}, {"id": "ml", "pass": True}]
+    h = _build_headline(gate_cleared=False, entry_mode="hard_lock", factors=[], gates=gates, overall_verdict="WATCH")
+    assert "margin of safety" not in h and "momentum is weak" in h and "Valuation already supports" in h
+    gates[0]["pass"] = False
+    h = _build_headline(gate_cleared=False, entry_mode="hard_lock", factors=[], gates=gates, overall_verdict="WATCH")
+    assert "no margin of safety" in h

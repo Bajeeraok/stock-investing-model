@@ -265,6 +265,8 @@ def _gate_plain_blocker(gate: dict[str, Any]) -> str:
     if gid == "regime":
         return "trend weather (this stock's HMM regime) has not confirmed a bull read"
     if gid == "momentum":
+        if str(gate.get("detail") or "").lower().startswith("pattern weak"):
+            return "momentum is weak — the chart pattern has not formed a setup yet"
         return "momentum is extended or chart structure is not ideal for chasing"
     if gid == "ml":
         return "short-horizon ML probability is below our minimum threshold"
@@ -300,6 +302,14 @@ def _build_headline(
         blocker = _gate_plain_blocker(top_fail) if top_fail else "timing gates"
         support = helps[0]["label"].lower() if helps else "valuation"
         text = f"Starter size only — {support} supports the thesis, but {blocker}."
+        return _PERSONA_PREFIX.get(persona, "") + text
+
+    if entry_mode == "hard_lock" and failed and all(g.get("id") != "valuation" for g in failed):
+        blockers = "; ".join(_gate_plain_blocker(g) for g in failed)
+        text = (
+            f"Hard lock — {blockers}. Valuation already supports entry; "
+            f"wait for {'this' if len(failed) == 1 else 'these'} to clear."
+        )
         return _PERSONA_PREFIX.get(persona, "") + text
 
     if entry_mode == "hard_lock":

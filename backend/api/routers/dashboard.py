@@ -5669,7 +5669,7 @@ async def get_eod_universe(date: str = Query("latest")):
         cached_panel = get_eod_universe_panel()
         if cached_panel and isinstance(cached_panel.get("rows"), list) and cached_panel["rows"]:
             logger.info("[eod-universe] panel cache hit (%d rows)", len(cached_panel["rows"]))
-            return cached_panel
+            return _apply_page_gates(cached_panel)
 
         config = _load_config()
 
@@ -5680,7 +5680,7 @@ async def get_eod_universe(date: str = Query("latest")):
                 set_eod_universe_panel(shaped)
             except Exception:
                 pass
-            return shaped
+            return _apply_page_gates(shaped)
 
         if date != "latest":
             rows, as_of, source = _pick_best_eod_snapshot(config, date=date, allow_thin=True)
@@ -5740,6 +5740,29 @@ async def get_eod_universe(date: str = Query("latest")):
     except Exception as e:
         logger.warning("eod-universe failed: %s", e)
         raise HTTPException(status_code=500, detail=str(e))
+
+
+def _apply_page_gates(shaped: dict) -> dict:
+    """Show the ticker page's gate count / entry mode when the page resolved it on or after the list date."""
+    try:
+        from signals import page_gate_cache
+
+        data = page_gate_cache.load()
+        if not data:
+            return shaped
+        as_of = str(shaped.get("as_of") or "")[:10] or None
+        rows = []
+        for r in shaped.get("rows") or []:
+            e = page_gate_cache.lookup(r.get("ticker"), r.get("close"), as_of_date=as_of, data=data) if isinstance(r, dict) else None
+            if e:
+                r = {**r, "gates_passed": e["passed"], "gates_total": e["total"], "gates_source": "ticker_page"}
+                if e.get("mode"):
+                    r["entry_mode"] = e["mode"]
+            rows.append(r)
+        return {**shaped, "rows": rows}
+    except Exception as exc:
+        logger.debug("[eod-universe] page gates: %s", exc)
+        return shaped
 
 
 def _shape_universe_rows(raw_rows: list, as_of: str | None) -> dict:

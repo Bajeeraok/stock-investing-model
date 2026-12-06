@@ -142,6 +142,11 @@ def rule_gate_consistency(d: dict, c: _Collector, row: dict | None) -> None:
         if lm and mode and ((lm in buyable) != (mode in buyable)):
             c.add("list_vs_detail_entry_mode", "error",
                   f"Signals list says {lm}, ticker page says {mode}", list=lm, detail=mode)
+        lg = row.get("gates_passed")
+        if isinstance(lg, (int, float)) and primary and int(lg) != passed:
+            c.add("list_vs_detail_gates", "warn",
+                  f"Signals list shows {int(lg)}/{len(primary)} gates, ticker page {passed}/{len(primary)}",
+                  list=lg, detail=passed)
 
 
 def rule_verdict_vs_entry(d: dict, c: _Collector, row: dict | None) -> None:
@@ -370,6 +375,17 @@ def rule_entry_state(d: dict, c: _Collector, row: dict | None) -> None:
     ov = str((d.get("investor_summary") or {}).get("overall_verdict") or "").upper()
     if mode == "hard_lock" and any(ov == w or ov.startswith(w + " ") for w in BUY_WORDS):
         c.add("overall_buy_while_locked", "error", f"Overall verdict {ov} but entries are locked")
+    if mode == "hard_lock":
+        inv = d.get("investor_summary") or {}
+        oh = str((inv.get("one_answer") or {}).get("headline") or "")
+        if any(oh.upper().startswith(w) for w in BUY_WORDS) or "buy part now" in oh.lower():
+            c.add("headline_buy_while_locked", "error", f"Headline reads '{oh[:80]}' but entries are locked")
+        conf = d.get("confidence") if isinstance(d.get("confidence"), dict) else {}
+        pfa = str((conf.get("pre_flight") or {}).get("current_action") or "")
+        if "deploy" in pfa.lower():
+            c.add("staging_deploy_while_locked", "error", f"Staging plan says '{pfa[:80]}' but entries are locked")
+        if (inv.get("investor_roadmap") or {}).get("action_today") == "add":
+            c.add("roadmap_add_while_locked", "warn", "Investor roadmap says add but entries are locked")
 
 
 def rule_position_advice(d: dict, c: _Collector, row: dict | None) -> None:
