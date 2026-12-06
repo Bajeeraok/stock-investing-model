@@ -360,19 +360,19 @@ export function buildTradingGateRows(input: {
       label: "TREND WEATHER",
       detail: regimeOk
         ? `${weather.headline} · HMM bull ${Math.round(input.regimeBullPct!)}%`
-        : `Stormy Tape (HMM Regime Non-Bull · ${input.regimeBullPct != null ? Math.round(input.regimeBullPct) : "—"}%)`,
+        : `Stock trend weak (uptrend odds ${input.regimeBullPct != null ? Math.round(input.regimeBullPct) : "—"}%)`,
       pass: regimeOk,
       icon: regimeOk ? "☀️" : weather.weather === "stormy" ? "⚡" : "🌧️",
       blockerWeight: regimeOk ? 0 : 45,
     },
     {
       id: "momentum",
-      label: "MOMENTUM CHOP",
+      label: "MOMENTUM",
       detail: momentumOk
         ? `RSI ${rsi.toFixed(0)} · pattern ${Math.round(input.patternScore ?? 0)}/100`
         : rsi >= 50
           ? `RSI is extended (${rsi.toFixed(0)}/100)`
-          : `Pattern weak (${Math.round(input.patternScore ?? 0)}/100)`,
+          : `No clean chart setup yet (${Math.round(input.patternScore ?? 0)}/100)`,
       pass: momentumOk,
       icon: momentumOk ? "📉" : "📈",
       blockerWeight: momentumOk ? 0 : rsi >= 50 ? 40 : 25,

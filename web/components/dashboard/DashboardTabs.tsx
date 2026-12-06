@@ -58,7 +58,7 @@ export function DashboardTabs({ active, onChange, badges, variant = "rail", comp
       <nav
         role="tablist"
         aria-label="Dashboard sections"
-        className="flex px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] touch-manipulation bg-td-surface/95 border-t border-td-line backdrop-blur-md"
+        className="flex overflow-x-auto px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] touch-manipulation bg-td-surface/95 border-t border-td-line backdrop-blur-md"
       >
         {TABS.map(({ id, label, icon: Icon }) => {
           const isActive = active === id;

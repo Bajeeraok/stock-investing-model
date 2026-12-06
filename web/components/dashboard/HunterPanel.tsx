@@ -197,7 +197,11 @@ export function HunterPanel({
 
   const byTier = useMemo(() => {
     const m: Record<DisplayTier, HunterCandidate[]> = { velocity: [], go_ready: [], almost_ready: [], warming: [], avoid: [] };
-    for (const r of filtered) m[resolveCall(r).tier]?.push(r);
+    for (const r of filtered) {
+      const c = resolveCall(r);
+      const tier = c.tier === "go_ready" && c.call === "wait" ? "almost_ready" : c.tier;
+      m[tier]?.push(r);
+    }
     return m;
   }, [filtered]);
 

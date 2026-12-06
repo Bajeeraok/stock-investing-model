@@ -79,7 +79,7 @@ export function ChatCopilot({ data }: Props) {
       {/* Floating button */}
       <button
         onClick={() => setOpen((o) => !o)}
-        className="fixed bottom-24 right-4 md:bottom-6 md:right-6 z-50 flex h-12 w-12 md:h-14 md:w-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg hover:bg-emerald-500 transition"
+        className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-3 md:bottom-6 md:right-6 z-50 flex h-11 w-11 opacity-90 md:opacity-100 md:h-14 md:w-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg hover:bg-emerald-500 transition"
         title="Ask about your model"
       >
         <MessageCircle className="h-6 w-6" />
