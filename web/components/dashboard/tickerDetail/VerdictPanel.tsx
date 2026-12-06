@@ -89,7 +89,7 @@ function GateBar({ passed, total }: { passed: number; total: number }) {
   );
 }
 
-type UnlockRow = { key: string; ok: boolean; label: string; value: string; title?: string };
+type UnlockRow = { key: string; ok: boolean; name: string; label: string; value: string; title?: string };
 
 function gateUnlockLabel(g: TradingGateRow): string {
   if (g.pass) {
@@ -332,6 +332,7 @@ export function VerdictPanel({
     rows.push({
       key: "band",
       ok: false,
+      name: "Entry band",
       label: `Price pulls back to ${usd(ez!.low, 0)}–${usd(ez!.high, 0)}`,
       value: `${pct(price, ez!.high)} to ${pct(price, ez!.low)}`,
       title: "Entry band for this horizon — not one of the 4 gates, but the plan only adds inside it.",
@@ -345,7 +346,7 @@ export function VerdictPanel({
           ? `clears at ≤ ${usd(valClearPrice)}`
           : "clears on fair-value change"
         : gateValue(g);
-    rows.push({ key: g.id, ok: g.pass, label: gateUnlockLabel(g), value, title: g.detail });
+    rows.push({ key: g.id, ok: g.pass, name: g.label.replace(/\s*\(.*\)$/, ""), label: gateUnlockLabel(g), value, title: g.detail });
   }
 
   // ── tiles ───────────────────────────────────────────────────────
@@ -454,21 +455,27 @@ export function VerdictPanel({
               {shownPassed}/{shownTotal}
             </span>
           </div>
-          <ul className="divide-y divide-td-line">
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
             {rows.map((r) => (
-              <li key={r.key} className="flex flex-col gap-0.5 py-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3" title={r.title}>
-                <span className="flex items-start gap-2 text-[13px] text-td-text/90 min-w-0">
-                  <span className={clsx("font-bold shrink-0", r.ok ? "text-td-accent" : "text-td-crit")} aria-hidden>
-                    {r.ok ? "✓" : "✕"}
-                  </span>
-                  <span className={clsx(r.ok && "text-td-muted")}>{r.label}</span>
-                </span>
-                {r.value && (
-                  <span className="pl-5 font-mono text-[13px] text-td-muted tabular-nums break-words sm:pl-0 sm:text-right sm:max-w-[55%]">{r.value}</span>
+              <div
+                key={r.key}
+                title={r.title}
+                className={clsx(
+                  "rounded-xl border px-3.5 py-2.5",
+                  r.ok ? "bg-td-accent-weak/60 border-td-accent/25" : "bg-td-crit-weak/60 border-td-crit/25",
                 )}
-              </li>
+              >
+                <div className={clsx("flex items-center justify-between gap-2 text-[12.5px] font-bold uppercase", r.ok ? "text-td-accent" : "text-td-crit")}>
+                  <span>
+                    {r.ok ? "✓" : "✕"} {r.name}
+                  </span>
+                  <span className="font-mono text-[11px] font-semibold opacity-80">{r.ok ? "PASSING" : r.key === "band" ? "WAITING" : "BLOCKING"}</span>
+                </div>
+                <p className="mt-1 text-[13px] leading-snug text-td-text/85">{r.label}</p>
+                {r.value && <p className="mt-1 font-mono text-[11.5px] text-td-muted tabular-nums break-words">{r.value}</p>}
+              </div>
             ))}
-          </ul>
+          </div>
           {ra?.next_trigger?.headline && (
             <p className="mt-1 pt-2 border-t border-td-line text-[11.5px] text-td-info leading-snug">
               Next: {ra.next_trigger.headline}
