@@ -105,13 +105,13 @@ def _playbook(quadrant: str, *, vix: float | None, hmm_bull: float | None, credi
 
     playbooks: dict[str, dict[str, Any]] = {
         "best_buy_zone": {
-            "primary_message": "FEAR IN A BULL MARKET — BEST BUY OPPORTUNITY",
+            "primary_message": "FEAR IN A BULL MARKET — WATCH FOR ENTRIES",
             "explanation": (
                 f"Short-term temperature is cool/cold (VIX {vx:.1f}) while the underlying regime stays "
-                f"bullish (HMM ~{hb:.0f}% bull). Fear in a bull market historically produces strong forward returns — "
-                f"institutions add on weakness, they don't panic sell core."
+                f"bullish (HMM ~{hb:.0f}% bull). Dips can be entries, but only once each stock's own entry checks clear — "
+                f"our tests found no reliable edge in buying fear by itself."
             ),
-            "historical_analog": "Similar setups: Oct 2023, Aug 2024 — fear resolved with 8–15% rallies over ~6 weeks.",
+            "historical_analog": "Past fear spells in uptrends sometimes ended in quick rallies (Oct 2023, Aug 2024) and sometimes ran longer — not a timing signal.",
             "short_action": _ACTION_BUY,
             "short_label": "ACCUMULATE DIPS",
             "short_guidance": "Add quality names at support; scale in, don't all-in at once.",

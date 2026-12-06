@@ -2618,7 +2618,8 @@ def _roadmap_buy_row_risk_reward(
         stop_kind = "tail / structural (52w-based)"
     downside_pct = max(0.0, (mid - ref_stop) / mid * 100.0) if ref_stop < mid else 0.0
     rr = None
-    if downside_pct > 0.05 and upside_pct is not None:
+    # Upside here is to long-term fair value; against a tight near-term stop that ratio is meaningless (e.g. 22×).
+    if downside_pct > 0.05 and upside_pct is not None and horizon_key not in ("today", "days_1_10", "week_2_4"):
         rr = round(upside_pct / downside_pct, 2)
     return {
         "upside_to_model_fv_pct": round(upside_pct, 1) if upside_pct is not None else None,
