@@ -47,7 +47,7 @@ export function deriveMarketWeather(input: {
     // Short-term fear inside a strong bull regime — the backend already reconciled this as
     // a dip-buy setup; calling it "Caution" next to "best buy opportunity" contradicted it.
     tone = "up";
-    label = "Up — dips are buyable";
+    label = "Long-term up · short-term fear";
   } else if (bull != null && bull >= 60 && input.macroRegime !== "Risk-Off" && input.rotationRisk !== "High") {
     tone = "up";
     label = "Up";
@@ -55,7 +55,8 @@ export function deriveMarketWeather(input: {
     tone = "down";
     label = "Down";
   }
-  const headline = input.primaryMessage ?? input.forecastHeadline ?? null;
+  // Entry calls belong to each ticker's gates, not the weather line.
+  const headline = (input.primaryMessage ?? input.forecastHeadline ?? null)?.replace(/\s*[—-]\s*BEST BUY OPPORTUNITY/i, "") ?? null;
   const bits = [
     headline && headline === headline.toUpperCase() ? headline.charAt(0) + headline.slice(1).toLowerCase() : headline,
     input.temperatureLabel ? `temperature ${input.temperatureLabel.toLowerCase()}` : null,

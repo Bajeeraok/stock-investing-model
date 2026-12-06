@@ -10,8 +10,9 @@ export interface CrossAssetItem {
   error?: string;
 }
 
-export function CrossAssetSection({ items }: { items: CrossAssetItem[] }) {
-  if (!items?.length) return null;
+export function CrossAssetSection({ items: all }: { items: CrossAssetItem[] }) {
+  const items = (all ?? []).filter((c) => (!c.error && c.pct_change != null) || (c.close != null && c.label === "10Y Treasury"));
+  if (!items.length) return null;
   return (
     <div className="rounded-xl border border-slate-700 bg-slate-900/50 p-5 min-w-0">
       <h3 className="text-sm font-semibold text-slate-400 mb-3 flex items-center gap-2">

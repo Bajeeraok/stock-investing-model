@@ -1004,12 +1004,13 @@ export function TickerDetailModal({
                     <span
                       className="shrink-0 whitespace-nowrap px-2 py-0.5 rounded-full border border-td-line bg-td-surface2 text-td-text"
                       title={[
-                        headlineScore.note || "Confidence-adjusted — gates × fused confidence applied to setup quality",
+                        "Same composite score as the 100-ticker list",
+                        `Confidence-adjusted ${Math.round(headlineScore.actionable)}`,
                         headlineScore.setup != null ? `Setup ${Math.round(headlineScore.setup)}/100` : null,
                         headlineScore.confidencePct != null ? `Model confidence ${Math.round(headlineScore.confidencePct)}%` : null,
                       ].filter(Boolean).join(" · ")}
                     >
-                      Score <span className="font-bold">{Math.round(headlineScore.actionable)}</span>
+                      Score <span className="font-bold">{Math.round(Number((detail as { score?: number | null }).score ?? headlineScore.actionable))}</span>
                     </span>
                   )}
                   <span

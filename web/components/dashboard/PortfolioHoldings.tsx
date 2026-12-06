@@ -95,14 +95,14 @@ export function PortfolioHoldings({
                   )}
                 </td>
                 <td className="px-3 py-2.5">
-                  {h.value != null ? `$${h.value.toLocaleString(undefined, { minimumFractionDigits: 2 })}` : "-"}
+                  {h.value != null ? `$${h.value.toLocaleString(undefined, { maximumFractionDigits: 0 })}` : "-"}
                 </td>
                 {hasGainLoss && (
                   <td className="px-3 py-2.5">
                     {h.gain_loss != null ? (
                       <span className={h.gain_loss >= 0 ? "text-emerald-400" : "text-red-400"}>
-                        {h.gain_loss >= 0 ? "+" : ""}${h.gain_loss.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                        {h.gain_loss_pct != null ? ` (${h.gain_loss_pct >= 0 ? "+" : ""}${h.gain_loss_pct}%)` : ""}
+                        {h.gain_loss >= 0 ? "+" : ""}${h.gain_loss.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                        {h.gain_loss_pct != null ? ` (${h.gain_loss_pct >= 0 ? "+" : ""}${Number(h.gain_loss_pct).toFixed(1)}%)` : ""}
                       </span>
                     ) : (
                       "-"

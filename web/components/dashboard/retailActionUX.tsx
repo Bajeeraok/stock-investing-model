@@ -470,7 +470,7 @@ export function buildDynamicActionSubtitle(
     return "ML has not validated the near-term setup yet — let probability catch up before entry.";
   }
 
-  return `${passed} of ${total} gates pass · top blocker: ${top.label.toLowerCase().replace(/_/g, " ")} (${top.detail}).`;
+  return `Top blocker: ${top.label.toLowerCase().replace(/_/g, " ").replace("momentum chop", "momentum")} (${top.detail}).`;
 }
 
 function setupQualityLabel(passed: number, total: number): string {

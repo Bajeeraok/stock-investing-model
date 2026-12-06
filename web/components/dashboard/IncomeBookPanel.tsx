@@ -391,7 +391,7 @@ export function IncomeBookPanel({ onTickerClick }: Props) {
         />
         {(plan?.proposed_trades?.length ?? 0) === 0 ? (
           <div className="rounded-xl border border-slate-700 bg-slate-900/30 p-6 text-center text-slate-400 text-sm">
-            No qualifying swing setups today. Refresh after EOD run or relax min_swing_score in config.
+            No swing setup meets the minimum score today. New candidates appear after the 8 PM ET update.
           </div>
         ) : (
           <CandidateTable

@@ -44,9 +44,9 @@ export function MarketReversalBanner({ overlay }: { overlay: MarketReversalOverl
           </div>
         </div>
       </div>
-      {overlay.bullets && overlay.bullets.length > 0 && (
+      {overlay.bullets && overlay.bullets.filter((b) => !/^(Stress|Bounce)/i.test(b)).length > 0 && (
         <ul className="text-[13px] text-slate-500 list-disc list-inside space-y-0.5 pl-1">
-          {overlay.bullets.slice(0, 4).map((b, i) => (
+          {overlay.bullets.filter((b) => !/^(Stress|Bounce)/i.test(b)).slice(0, 4).map((b, i) => (
             <li key={i}>{b}</li>
           ))}
         </ul>
