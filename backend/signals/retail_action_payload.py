@@ -1645,10 +1645,8 @@ def enrich_investor_summary_retail_action(
         }
 
     assessment_pct = float(ra.get("assessment_pct") or 0)
-    entry = derive_entry_mode(
-        gates=ra.get("gates") or [],
+    entry_kw: dict[str, Any] = dict(
         assessment_pct=assessment_pct,
-        gate_cleared=bool(ra.get("gate_cleared")),
         overall_verdict=investor_out.get("overall_verdict"),
         zone_context=zone_ctx,
         inside_buy_band=bool(ra.get("inside_buy_band")),
@@ -1664,12 +1662,33 @@ def enrich_investor_summary_retail_action(
             ((long_h.get("entry_tiers") or {}).get("current_assessment") or {}).get("fv_consensus_only")
         ),
     )
+    entry = derive_entry_mode(gates=ra.get("gates") or [], gate_cleared=bool(ra.get("gate_cleared")), **entry_kw)
+    pre_title, pre_light = ra.get("action_title"), ra.get("action_light")
     ra.update(entry)
     if entry["entry_mode"] == "full_go":
         ra["action_light"] = entry["action_light"]
     elif entry["entry_mode"] == "hard_lock" and not zone_ctx:
         ra["action_title"] = entry["entry_mode_headline"]
         ra["action_light"] = entry["action_light"]
+
+    # Per-persona entry state from that persona's gates (only the ML gate differs by
+    # horizon), so the Scout/Swing/Owner headline matches the gate cards shown.
+    entry_by_mode: dict[str, dict[str, Any]] = {}
+    for m, gs in (ra.get("gates_by_mode") or {}).items():
+        cleared = all(bool(g.get("pass")) for g in gs if g.get("id") in PRIMARY_GATE_IDS)
+        e = derive_entry_mode(gates=gs, gate_cleared=cleared, **entry_kw)
+        entry_by_mode[m] = {k: e.get(k) for k in ("entry_mode", "entry_mode_label", "entry_mode_headline", "action_light")}
+        if zone_ctx:
+            continue
+        if e["entry_mode"] == "hard_lock":
+            t, lt = e["entry_mode_headline"], e["action_light"]
+        elif e["entry_mode"] == "full_go":
+            t, lt = pre_title, e["action_light"]
+        else:
+            t, lt = pre_title, pre_light
+        if t and lt:
+            ra.setdefault("action_title_by_mode", {})[m] = {"title": t, "light": lt}
+    ra["entry_by_mode"] = entry_by_mode
 
     # DIP_ZONE flag — measured edge cohort: composite_buy 30–50 ("dip but not
     # broken") inside an actionable entry zone outperformed every other bucket
@@ -1699,6 +1718,8 @@ def enrich_investor_summary_retail_action(
                 ra["prefer_index"] = True
                 ra["action_title"] = f"Prefer {idx_check.get('benchmark') or 'SPY'} — no measured edge"
                 ra["action_light"] = "yellow"
+                for v in (ra.get("action_title_by_mode") or {}).values():
+                    v.update(title=ra["action_title"], light="yellow")
     except Exception:
         pass
 

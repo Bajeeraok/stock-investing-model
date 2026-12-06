@@ -149,3 +149,17 @@ def test_enrich_attaches_entry_mode_and_institutional_conviction(starter_on):
     assert ra["entry_mode"] in ("starter_only", "hard_lock")
     assert ra.get("institutional_conviction") == inst
     assert "13F" in (ra.get("entry_mode_detail") or "")
+
+
+def test_action_title_by_mode_follows_each_personas_ml_gate():
+    from signals.retail_action_payload import enrich_investor_summary_retail_action
+
+    inv = {
+        "fair_value": 200.0, "regime_bull_pct": 80.0, "pattern_score": 60.0, "rsi": 55.0, "overall_verdict": "BUY",
+        "horizons": {"short": {"ml_prob": 60.0, "entry_zone": {"low": 140, "high": 152}},
+                     "medium": {"ml_prob": 60.0}, "long": {"ml_prob": 5.0}},
+    }
+    ra = enrich_investor_summary_retail_action(inv, 150.0, ticker="X", market_regime_bull_pct=80.0)["retail_action"]
+    by = ra["action_title_by_mode"]
+    assert ra["entry_mode"] == "full_go" and by["scout"]["light"] == "green" and by["swing"]["light"] == "green"
+    assert ra["entry_by_mode"]["owner"]["entry_mode"] == "hard_lock" and by["owner"]["title"] == "No new entries"
