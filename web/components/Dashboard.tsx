@@ -1542,6 +1542,10 @@ export function Dashboard({ data, onRefresh, loading, isRefreshing = false, stal
                   { id: "admin", label: "Admin" },
                 ]}
               />
+              <div className="flex gap-4 text-[13px] font-semibold">
+                <a href="/about" className="text-td-accent hover:underline">About Thrive Alpha</a>
+                <a href="/account" className="text-td-muted hover:text-td-text">Your account</a>
+              </div>
               {moreSub === "markets" && (
                 <div className="space-y-4 sm:space-y-6">
                   {data.retail_market_decisions && (

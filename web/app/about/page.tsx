@@ -65,6 +65,8 @@ export default function About() {
           <span className="font-bold text-emerald-400">Thrive Alpha</span>
           <Link href="/learn" className="text-slate-400 hover:text-slate-100">Learn</Link>
           <Link href="/learn/report-card" className="text-slate-400 hover:text-slate-100">Report card</Link>
+          <Link href="/login" className="text-slate-400 hover:text-slate-100">Sign in</Link>
+          <Link href="/" className="rounded-lg bg-emerald-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-emerald-400">Open dashboard</Link>
           {!PUBLISHED && <span className="ml-auto rounded bg-slate-800 px-2 py-0.5 text-[13px] text-slate-400">Unlisted preview</span>}
         </nav>
       </header>
@@ -80,7 +82,12 @@ export default function About() {
             prices, stops, position size and honest odds, all checked against what actually happened.
           </p>
           <div className="mt-8 flex flex-wrap gap-3 text-sm">
-            <span className="rounded-lg bg-emerald-500/15 px-4 py-2 font-semibold text-emerald-300">Private beta opening 2027</span>
+            <Link href="/" className="rounded-lg bg-emerald-500 px-4 py-2 font-semibold text-slate-950 hover:bg-emerald-400">
+              Open the dashboard
+            </Link>
+            <Link href="/login" className="rounded-lg border border-emerald-500/50 px-4 py-2 font-semibold text-emerald-300 hover:border-emerald-400">
+              Get the daily agent brief
+            </Link>
             <Link href="/learn" className="rounded-lg border border-slate-700 px-4 py-2 font-semibold text-slate-200 hover:border-slate-500">
               Read the guides
             </Link>

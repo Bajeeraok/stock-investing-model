@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { clsx } from "clsx";
 
 import { apiUrl } from "@/lib/apiBase";
+import { authFetch, getSession } from "@/lib/session";
 
 type BriefItem = { ticker: string; kind: string; tone: "up" | "down" | "info"; title: string; detail: string; held: boolean };
 type Brief = { as_of: string | null; prev_as_of: string | null; items: BriefItem[]; watched?: number; status?: string };
@@ -14,9 +15,14 @@ const DOT = { up: "bg-td-accent", down: "bg-td-crit", info: "bg-td-warn" } as co
 export function AgentBriefCard({ onTickerClick }: { onTickerClick?: (t: string) => void }) {
   const [brief, setBrief] = useState<Brief | null>(null);
   const [all, setAll] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
   useEffect(() => {
     const ac = new AbortController();
-    fetch(apiUrl("/api/agent-brief"), { signal: ac.signal, cache: "no-store" })
+    const mine = Boolean(getSession());
+    setSignedIn(mine);
+    (mine
+      ? authFetch("/api/me/brief", { signal: ac.signal }).then((r) => (r.ok ? r : fetch(apiUrl("/api/agent-brief"), { signal: ac.signal, cache: "no-store" })))
+      : fetch(apiUrl("/api/agent-brief"), { signal: ac.signal, cache: "no-store" }))
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => j && setBrief(j))
       .catch(() => {});
@@ -60,7 +66,14 @@ export function AgentBriefCard({ onTickerClick }: { onTickerClick?: (t: string) 
           {all ? "Show fewer" : `Show all ${items.length}`}
         </button>
       )}
-      <p className="mt-2 text-[11px] text-td-muted">Same call everyone sees. To get it on your phone: Analysis → Browser push.</p>
+      <p className="mt-2 text-[11px] text-td-muted">
+        Same call everyone sees.{" "}
+        {signedIn ? (
+          <a href="/account" className="font-semibold text-td-accent">Edit your list and email</a>
+        ) : (
+          <a href="/login" className="font-semibold text-td-accent">Sign in to get this daily for your own stocks</a>
+        )}
+      </p>
     </section>
   );
 }

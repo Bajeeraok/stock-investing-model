@@ -191,8 +191,7 @@ function PreOpenBlock({ sym, pre, refLabel, asOf }: { sym: string; pre: PreOpen;
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="text-[13px] uppercase tracking-wide text-slate-400">{pre.preview ? `Next session preview (${sym})` : `Pre-open (${sym})`}</span>
         <span className={clsx("font-semibold", tone(pre.lean))}>{pre.lean}</span>
-        <span className="text-slate-300 tabular-nums">Expected open {pct(pre.expected_gap_pct)}</span>
-        <span className="text-slate-300 tabular-nums">Close red {Math.round(pre.p_close_red * 100)}%</span>
+        <span className="text-slate-300 tabular-nums">Open {pct(pre.expected_gap_pct)}</span>
         {pre.high_risk && (
           <span className="inline-flex items-center gap-1 text-red-300 font-semibold">
             <AlertTriangle className="h-3.5 w-3.5" /> High-risk day
@@ -214,16 +213,19 @@ function PreOpenBlock({ sym, pre, refLabel, asOf }: { sym: string; pre: PreOpen;
           />
         </div>
       )}
-      <KeyLevelsLine kl={pre.key_levels} anchorLabel={lv?.expected_open != null ? "expected open" : "prior close"} />
-      <p className="text-[13px] text-slate-500 mt-0.5">
-        As of {asOfEt(pre.as_of ?? asOf) ?? "—"} · compared with {sym}&apos;s {refLabel}
+      <p className="text-[12px] text-slate-500 mt-0.5">
+        As of {asOfEt(pre.as_of ?? asOf) ?? "—"} · vs {sym}&apos;s {refLabel}
+        {pre.risk_reasons.length > 0 && <span className="text-red-300"> · {pre.risk_reasons.join(" · ")}</span>}
       </p>
-      <p className="text-[13px] text-slate-400 mt-1 tabular-nums">
-        Likely close {pct(pre.eod_range_pct.q10)} to {pct(pre.eod_range_pct.q90)} vs {refLabel} (median {pct(pre.eod_range_pct.q50)}).
-        {pre.risk_reasons.length > 0 && ` ${pre.risk_reasons.join(" · ")}.`}
-        {pre.engine_bias && ` Engine: ${pre.engine_bias}.`}
-      </p>
-      <p className="text-[13px] text-slate-500 mt-0.5">{withDate(pre.note, refLabel)}</p>
+      <details className="mt-1">
+        <summary className="cursor-pointer text-[12px] text-slate-400">Support, resistance and notes</summary>
+        <KeyLevelsLine kl={pre.key_levels} anchorLabel={lv?.expected_open != null ? "expected open" : "prior close"} />
+        <p className="text-[13px] text-slate-400 mt-1 tabular-nums">
+          Likely close {pct(pre.eod_range_pct.q10)} to {pct(pre.eod_range_pct.q90)} vs {refLabel} (median {pct(pre.eod_range_pct.q50)}).
+          {pre.engine_bias && ` Engine: ${pre.engine_bias}.`}
+        </p>
+        <p className="text-[13px] text-slate-500 mt-0.5">{withDate(pre.note, refLabel)}</p>
+      </details>
     </div>
   );
 }
@@ -263,11 +265,14 @@ function IntradayBlock({ sym, intra, phase, asOf }: { sym: string; intra: Intrad
           />
         </div>
       )}
-      <KeyLevelsLine kl={intra.key_levels} anchorLabel={phase === "intraday" ? "price now" : "close"} />
-      <p className="text-[13px] text-slate-500 mt-0.5">
+      <p className="text-[12px] text-slate-500 mt-0.5">
         As of {asOfEt(intra.as_of ?? asOf) ?? "—"} · % vs {sym}&apos;s {refLabel}
       </p>
-      {phase === "intraday" && <p className="text-[13px] text-slate-500 mt-0.5">{withDate(intra.note, refLabel)}</p>}
+      <details className="mt-1">
+        <summary className="cursor-pointer text-[12px] text-slate-400">Support, resistance and notes</summary>
+        <KeyLevelsLine kl={intra.key_levels} anchorLabel={phase === "intraday" ? "price now" : "close"} />
+        {phase === "intraday" && <p className="text-[13px] text-slate-500 mt-0.5">{withDate(intra.note, refLabel)}</p>}
+      </details>
     </div>
   );
 }
@@ -427,6 +432,7 @@ function HitGrid({ days }: { days: ScoredDay[] }) {
 export function MarketPulseCard() {
   const [data, setData] = useState<MarketPulse | null>(null);
   const [err, setErr] = useState(false);
+  const [sym, setSym] = useState<"SPY" | "QQQ">("SPY");
 
   useEffect(() => {
     let alive = true;
@@ -453,13 +459,31 @@ export function MarketPulseCard() {
   const days = data.scorecard?.days ?? [];
   const preRef = closeLabel(pre?.ref_close_date ?? data.ref_close_date);
   const hasLate = days.some((d) => d.pre_open?.late);
+  const hasQ = Boolean(qPre || qIntra);
+  const showSym = hasQ ? sym : "SPY";
 
   return (
     <div className="space-y-3 text-sm">
-      {pre && <PreOpenBlock sym="SPY" pre={pre} refLabel={preRef} asOf={data.as_of} />}
-      {qPre && <PreOpenBlock sym="QQQ" pre={qPre} refLabel={closeLabel(qPre.ref_close_date ?? data.ref_close_date)} asOf={data.as_of} />}
-      {intra && <IntradayBlock sym="SPY" intra={intra} phase={data.phase} asOf={data.as_of} />}
-      {qIntra && <IntradayBlock sym="QQQ" intra={qIntra} phase={data.phase} asOf={data.as_of} />}
+      {hasQ && (pre || intra) && (
+        <div className="inline-flex rounded-lg border border-slate-700 p-0.5 text-[12.5px] font-semibold" role="tablist">
+          {(["SPY", "QQQ"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={showSym === k}
+              onClick={() => setSym(k)}
+              className={clsx("rounded-md px-3 py-1", showSym === k ? "bg-slate-700 text-slate-100" : "text-slate-400")}
+            >
+              {k}
+            </button>
+          ))}
+        </div>
+      )}
+      {showSym === "SPY" && pre && <PreOpenBlock sym="SPY" pre={pre} refLabel={preRef} asOf={data.as_of} />}
+      {showSym === "QQQ" && qPre && <PreOpenBlock sym="QQQ" pre={qPre} refLabel={closeLabel(qPre.ref_close_date ?? data.ref_close_date)} asOf={data.as_of} />}
+      {showSym === "SPY" && intra && <IntradayBlock sym="SPY" intra={intra} phase={data.phase} asOf={data.as_of} />}
+      {showSym === "QQQ" && qIntra && <IntradayBlock sym="QQQ" intra={qIntra} phase={data.phase} asOf={data.as_of} />}
       {!pre && !intra && <p className="text-[13px] text-slate-500">No pulse yet — pre-open read starts ~4 AM ET on trading days.</p>}
 
       <div>

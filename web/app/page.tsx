@@ -63,7 +63,22 @@ function isUSMarketHours(): boolean {
   return totalMins >= 570 && totalMins < 960;
 }
 
+/** First visit with no deep link and no account: show the landing page once. */
+function useFirstVisitLanding() {
+  useEffect(() => {
+    try {
+      const ls = window.localStorage;
+      if (ls.getItem("ta_seen_landing") || ls.getItem("ta_session") || window.location.search) return;
+      ls.setItem("ta_seen_landing", "1");
+      window.location.replace("/about");
+    } catch {
+      /* storage blocked: stay on the dashboard */
+    }
+  }, []);
+}
+
 export default function Home() {
+  useFirstVisitLanding();
   // SSR + first client paint must match; hydrate localStorage cache in useEffect only.
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);

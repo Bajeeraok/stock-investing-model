@@ -143,8 +143,21 @@ export function PriceStrip({ bands, marks, fmt }: { bands: StripBand[]; marks: S
   const lo = Math.min(...vals) - pad;
   const hi = Math.max(...vals) + pad;
   const pos = (v: number) => ((v - lo) / (hi - lo)) * 100;
-  let alt = 0;
-  const placed = ms.map((m) => ({ ...m, row: m.row ?? (alt++ % 2 === 0 ? "top" : "bottom") }));
+  // Labels are ~16% wide on a phone; give each row only labels that don't collide, drop the rest to the legend.
+  const GAP = 16;
+  const last: Record<"top" | "bottom", number> = { top: -Infinity, bottom: -Infinity };
+  const hidden: typeof ms = [];
+  const placed = ms.flatMap((m) => {
+    const p = pos(m.v);
+    const order: ("top" | "bottom")[] = m.row ? [m.row] : p - last.top >= p - last.bottom ? ["top", "bottom"] : ["bottom", "top"];
+    const row = order.find((r) => p - last[r] >= GAP);
+    if (!row) {
+      hidden.push(m);
+      return [];
+    }
+    last[row] = p;
+    return [{ ...m, row }];
+  });
   const label = (m: (typeof placed)[number]) => {
     const p = pos(m.v);
     const shift = p < 10 ? "0%" : p > 90 ? "-100%" : "-50%";
@@ -171,7 +184,7 @@ export function PriceStrip({ bands, marks, fmt }: { bands: StripBand[]; marks: S
             title={`${b.label}: ${fmt(b.lo)}–${fmt(b.hi)}`}
           />
         ))}
-        {placed.map((m) => (
+        {[...placed, ...hidden].map((m) => (
           <div
             key={`t-${m.label}-${m.v}`}
             className="absolute -top-1 h-5 w-0.5 rounded"
@@ -181,12 +194,18 @@ export function PriceStrip({ bands, marks, fmt }: { bands: StripBand[]; marks: S
         ))}
       </div>
       <div className="relative h-7">{placed.filter((m) => m.row === "bottom").map(label)}</div>
-      {bs.length > 0 && (
+      {bs.length + hidden.length > 0 && (
         <div className="mt-0.5 flex flex-wrap gap-x-3 text-[11px] text-slate-500">
           {bs.map((b) => (
             <span key={b.label} className="inline-flex items-center gap-1">
               <span className={clsx("inline-block h-2 w-3 rounded-sm", b.cls)} />
               {b.label}
+            </span>
+          ))}
+          {hidden.map((m) => (
+            <span key={`h-${m.label}-${m.v}`} className="inline-flex items-center gap-1">
+              <span className="inline-block h-2.5 w-0.5 rounded" style={{ background: m.color }} />
+              {m.label} <span className="font-mono text-slate-400">{fmt(m.v)}</span>
             </span>
           ))}
         </div>
