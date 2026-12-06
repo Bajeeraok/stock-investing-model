@@ -1675,29 +1675,33 @@ export function Dashboard({ data, onRefresh, loading, isRefreshing = false, stal
                   <ToggleSection id="markets-pulse" title="Market pulse — pre-open & likely close" icon={<Activity />} defaultOpen>
                     <MarketPulseCard />
                   </ToggleSection>
-                  <ToggleSection id="markets-tape" title="Live market tape" icon={<Globe className="h-5 w-5" />} defaultOpen={false}>
-                    <MarketStatePanel compactHeader />
+                  <ToggleSection id="markets-more-tools" title="More market tools — live tape, pre-market, newsletter, what-if, pre-IPO" icon={<Globe className="h-5 w-5" />} defaultOpen={false}>
+                    <div className="space-y-4">
+                      <ToggleSection id="markets-tape" title="Live market tape" icon={<Globe className="h-5 w-5" />} defaultOpen={false}>
+                        <MarketStatePanel compactHeader />
+                      </ToggleSection>
+                      <ToggleSection id="markets-premarket" title="Pre-Market Signal Engine" icon={<Activity />} defaultOpen={false}>
+                        <PreMarketPanel data={preMarketFull ?? undefined} apiEndpoint="/api/pre-market" />
+                      </ToggleSection>
+                      <ToggleSection id="markets-newsletter" title="Morning newsletter" icon={<Mail className="h-5 w-5" />} defaultOpen={false}>
+                        <MorningNewsletter data={data.morning_newsletter ?? undefined} />
+                      </ToggleSection>
+                      <ToggleSection id="markets-scenarios" title="Market scenarios (what-if)" icon={<Target />} badge={data.market_scenarios?.length ?? 0} defaultOpen={false}>
+                        <MarketScenarios scenarios={data.market_scenarios ?? []} />
+                      </ToggleSection>
+                      {data.pre_ipo?.enabled && (data.pre_ipo.items?.length ?? 0) > 0 ? (
+                        <ToggleSection
+                          id="markets-pre-ipo"
+                          title="Pre-IPO watch"
+                          icon={<Sparkles />}
+                          badge={data.pre_ipo.items!.length}
+                          defaultOpen={false}
+                        >
+                          <PreIpoSection panel={data.pre_ipo} onTickerClick={openTickerDetail} />
+                        </ToggleSection>
+                      ) : null}
+                    </div>
                   </ToggleSection>
-                  <ToggleSection id="markets-premarket" title="Pre-Market Signal Engine" icon={<Activity />} defaultOpen={false}>
-                    <PreMarketPanel data={preMarketFull ?? undefined} apiEndpoint="/api/pre-market" />
-                  </ToggleSection>
-                  <ToggleSection id="markets-newsletter" title="Morning newsletter" icon={<Mail className="h-5 w-5" />} defaultOpen={false}>
-                    <MorningNewsletter data={data.morning_newsletter ?? undefined} />
-                  </ToggleSection>
-                  <ToggleSection id="markets-scenarios" title="Market scenarios (what-if)" icon={<Target />} badge={data.market_scenarios?.length ?? 0} defaultOpen={false}>
-                    <MarketScenarios scenarios={data.market_scenarios ?? []} />
-                  </ToggleSection>
-                  {data.pre_ipo?.enabled && (data.pre_ipo.items?.length ?? 0) > 0 ? (
-                    <ToggleSection
-                      id="markets-pre-ipo"
-                      title="Pre-IPO watch"
-                      icon={<Sparkles />}
-                      badge={data.pre_ipo.items!.length}
-                      defaultOpen={false}
-                    >
-                      <PreIpoSection panel={data.pre_ipo} onTickerClick={openTickerDetail} />
-                    </ToggleSection>
-                  ) : null}
                   <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-6 min-w-0 items-start">
                     {data.crypto?.length ? (
                       <div className="min-w-0">
@@ -1714,7 +1718,7 @@ export function Dashboard({ data, onRefresh, loading, isRefreshing = false, stal
                       </div>
                     ) : null}
                     <div className="min-w-0">
-                      <ToggleSection id="markets-calendar" title="Economic calendar" icon={<Calendar />} badge={data.economic_calendar?.length ?? 0} defaultOpen>
+                      <ToggleSection id="markets-calendar" title="Economic calendar" icon={<Calendar />} badge={data.economic_calendar?.length ?? 0} defaultOpen={false}>
                         <EconomicCalendarSection events={data.economic_calendar ?? []} />
                       </ToggleSection>
                     </div>
