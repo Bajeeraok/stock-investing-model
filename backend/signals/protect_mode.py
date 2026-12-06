@@ -59,7 +59,7 @@ def compute_protect_mode(
     elif active:
         headline = f"Protect mode would hold ~{reduced_pct}% of a full position. Default: hold."
     else:
-        headline = "Protect mode: full position (trend and market OK)."
+        headline = f"Holders: keep a full position (stock and SPY above their {ma_days}-day averages)."
     return {
         "available": stock_below is not None or spy_off is not None,
         "active": active,

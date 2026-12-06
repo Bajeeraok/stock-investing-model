@@ -169,6 +169,11 @@ def get_ticker_detail(ticker: str, config: dict, *, allow_stale: bool = True) ->
     except Exception:
         pass
     if isinstance(out, dict):
+        try:
+            apply_entry_lock_wording(out)
+        except Exception:
+            logger.debug("entry lock wording for %s failed", ticker, exc_info=True)
+    if isinstance(out, dict):
         out["day_range"] = _fresh_day_range(ticker, out)
         try:
             from signals.plan_checkpoint import remember_plan_stop
@@ -2000,6 +2005,61 @@ def cap_buy_verdicts_when_locked(investor_out: dict) -> None:
     if isinstance(ir, dict) and ir.get("action_today") == "add":
         ir["model_action_today"] = "add"
         ir["action_today"] = "hold"
+    for key in ("investor_roadmap", "trader_roadmap"):
+        rm = investor_out.get(key)
+        if isinstance(rm, dict) and _capped(rm.get("verdict")):
+            rm["model_verdict"] = rm["verdict"]
+            rm["verdict"] = "WATCH"
+    trr = investor_out.get("trader_roadmap")
+    if isinstance(trr, dict) and trr.get("action_today") in ("enter_now", "wait_for_pullback", "add"):
+        trr["model_action_today"] = trr["action_today"]
+        trr["action_today"] = "wait"
+    _cap_lock_text(investor_out, until)
+
+
+def _cap_lock_text(investor_out: dict, until: str) -> None:
+    """Rewrite buy-now sentences on a locked ticker into 'after the lock clears' wording; keep originals in model_*."""
+    after = f"once {until}" if until else "once entry gates clear"
+    wait = f"until {until}" if until else "until entry gates clear"
+    oa = investor_out.get("one_answer")
+    if isinstance(oa, dict):
+        bl = str(oa.get("bottom_line") or "")
+        if any(w in bl.lower() for w in ("add ok", "part now", "split the entry")):
+            ez = ((investor_out.get("horizons") or {}).get("short") or {}).get("entry_zone") or {}
+            lo, hi = _safe_float(ez.get("low")), _safe_float(ez.get("high"))
+            zone = f" Buy zone ${lo:.2f}–${hi:.2f} applies after that." if lo and hi else ""
+            oa["model_bottom_line"] = bl
+            oa["bottom_line"] = f"Bottom line: no new entries {wait}.{zone}"
+    tr = investor_out.get("trade_roadmap")
+    if isinstance(tr, dict):
+        yah = tr.get("you_are_here")
+        if isinstance(yah, dict) and "buy part now" in str(yah.get("note") or "").lower():
+            yah["model_note"] = yah["note"]
+            yah["note"] = (
+                f"Price is above all staged buy zones. New entries wait {wait}; "
+                "then buy part, with an optional limit in a band for the rest."
+            )
+        tldr = tr.get("tldr")
+        if isinstance(tldr, dict) and str(tldr.get("strategy") or "").lower().startswith("split entry: starter now"):
+            tldr["model_strategy"] = tldr["strategy"]
+            tldr["strategy"] = f"Split entry {after}: starter first, optional limits in core / MA200 zones"
+    long_h = (investor_out.get("horizons") or {}).get("long")
+    ca = ((long_h or {}).get("entry_tiers") or {}).get("current_assessment") if isinstance(long_h, dict) else None
+    if isinstance(ca, dict) and str(ca.get("verdict") or "").upper() in ("BUY", "STRONG BUY", "ADD"):
+        ca["model_verdict"] = ca["verdict"]
+        ca["verdict"] = "WATCH"
+        label = str(ca.get("label") or "")
+        if "entry justified" in label:
+            ca["model_label"] = label
+            ca["label"] = label.replace("entry justified", f"valuation OK; entry waits {wait}")
+
+
+def apply_entry_lock_wording(response: dict) -> None:
+    """Single post-processing pass on every served ticker page (fresh, cached or stale) so locked tickers never read BUY."""
+    inv = response.get("investor_summary")
+    if isinstance(inv, dict):
+        cap_buy_verdicts_when_locked(inv)
+    cap_preflight_when_locked(response)
 
 
 _LOCK_GATE_NAMES = {"valuation": "valuation", "regime": "trend weather", "momentum": "momentum", "ml": "ML odds"}

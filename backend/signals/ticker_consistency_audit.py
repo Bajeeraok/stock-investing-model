@@ -723,6 +723,45 @@ def rule_display_by_mode(d: dict, c: _Collector, row: dict | None) -> None:
                   alert=a, max_add=max_add)
 
 
+
+LOCKED_ACTION_RE = re.compile(
+    r"buy part now|\bdeploy stage|add ok\b|split entry: starter now|\benter now\b|\bpart now\b", re.I
+)
+_TEXT_SCAN_SKIP = ("analyst", "research", "history", "track", "backtest", "exit", "reassess", "news", "street",
+                   "scenario", "alert", "outcome", "said_vs", "learn")
+
+
+def _walk_action_text(obj: Any, path: str = ""):
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            ks = str(k)
+            if ks.startswith("model_") or any(w in ks.lower() for w in _TEXT_SCAN_SKIP):
+                continue
+            yield from _walk_action_text(v, f"{path}.{ks}" if path else ks)
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            yield from _walk_action_text(v, f"{path}[{i}]")
+    elif isinstance(obj, str):
+        yield path, obj
+
+
+def rule_locked_text_scan(d: dict, c: _Collector, row: dict | None) -> None:
+    """Every user-facing string and verdict field, not a fixed list: a locked ticker must not say buy now anywhere."""
+    if _retail(d).get("entry_mode") != "hard_lock":
+        return
+    scope = {"investor_summary": d.get("investor_summary"), "confidence": d.get("confidence")}
+    hits: list[str] = []
+    for path, text in _walk_action_text(scope):
+        leaf = path.rsplit(".", 1)[-1].split("[")[0].lower()
+        if leaf.endswith("verdict") and any(text.upper() == w or text.upper().startswith(w + " ") for w in BUY_WORDS):
+            hits.append(f"{path}={text}")
+        elif LOCKED_ACTION_RE.search(text):
+            hits.append(f"{path}: {text[:70]}")
+    if hits:
+        c.add("buy_text_while_locked", "error", f"{len(hits)} buy-now line(s) while entries are locked, e.g. {hits[0]}",
+              paths=hits[:5])
+
+
 RULES: list[Callable[[dict, _Collector, dict | None], None]] = [
     rule_price_consistency,
     rule_gate_consistency,
@@ -741,6 +780,7 @@ RULES: list[Callable[[dict, _Collector, dict | None], None]] = [
     rule_stop_target_math,
     rule_fair_value,
     rule_earnings_calendar,
+    rule_locked_text_scan,
 ]
 
 

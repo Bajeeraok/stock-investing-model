@@ -66,3 +66,39 @@ def test_preflight_deploy_capped_when_locked():
     assert resp["confidence"]["pre_flight"]["current_action"].startswith("Stage 0 — wait. Entries locked until momentum clears")
     assert resp["confidence"]["pre_flight"]["position_size"] == "0%"
     assert pf["position_size"] == "35%"  # shared snapshot not mutated
+
+
+def test_locked_roadmap_text_tiers_and_bottom_line_capped():
+    from api.ticker_detail import apply_entry_lock_wording
+    from signals.ticker_consistency_audit import audit_ticker_detail
+
+    o = _locked_full()
+    o["investor_roadmap"]["verdict"] = "BUY"
+    o["trader_roadmap"] = {"verdict": "BUY", "action_today": "wait_for_pullback"}
+    o["one_answer"]["bottom_line"] = "Bottom line: Short-term add OK (staged) in $250.70-$254.52"
+    o["trade_roadmap"]["you_are_here"] = {"note": "Price is above all staged buy zones — trend intact. Buy part now if you want."}
+    o["trade_roadmap"]["tldr"] = {"strategy": "Split entry: starter now, optional limits in core / MA200 zones"}
+    o["horizons"]["long"]["entry_tiers"] = {"current_assessment": {"verdict": "BUY", "label": "Sufficient MOS (27.9%) vs fair value — entry justified"}}
+    resp = {"ticker": "AMZN", "investor_summary": o, "confidence": {"pre_flight": {"current_action": "Deploy Stage 2", "position_size": "35%"}}}
+    before = [f["rule"] for f in audit_ticker_detail(resp) if f["rule"] == "buy_text_while_locked"]
+    assert before
+    apply_entry_lock_wording(resp)
+    apply_entry_lock_wording(resp)  # idempotent
+    assert o["investor_roadmap"]["verdict"] == "WATCH" and o["investor_roadmap"]["model_verdict"] == "BUY"
+    assert o["trader_roadmap"]["verdict"] == "WATCH" and o["trader_roadmap"]["action_today"] == "wait"
+    assert o["one_answer"]["bottom_line"].startswith("Bottom line: no new entries until momentum clears.")
+    assert "until momentum clears" in o["trade_roadmap"]["you_are_here"]["note"]
+    assert o["trade_roadmap"]["tldr"]["strategy"].startswith("Split entry once momentum clears")
+    ca = o["horizons"]["long"]["entry_tiers"]["current_assessment"]
+    assert ca["verdict"] == "WATCH" and ca["label"].endswith("valuation OK; entry waits until momentum clears")
+    assert not [f for f in audit_ticker_detail(resp) if f["rule"] == "buy_text_while_locked"]
+
+
+def test_unlocked_text_untouched():
+    from api.ticker_detail import apply_entry_lock_wording
+
+    o = _locked_full()
+    o["retail_action"]["entry_mode"] = "full_go"
+    o["trade_roadmap"]["you_are_here"] = {"note": "Buy part now if you want the position."}
+    apply_entry_lock_wording({"investor_summary": o})
+    assert o["trade_roadmap"]["you_are_here"]["note"].startswith("Buy part now")
