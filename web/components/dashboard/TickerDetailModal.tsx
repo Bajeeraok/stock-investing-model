@@ -1007,8 +1007,8 @@ export function TickerDetailModal({
                     return v != null && Number.isFinite(Number(v)) ? Number(v) : null;
                   })()}
                   verdict={{ title: headerActionStatus.title, light: headerActionStatus.light }}
-                  gatesPassed={tradingGates.length ? gatesPassedCount : null}
-                  gatesTotal={tradingGates.length ? gatesTotal : null}
+                  gatesPassed={tradingGates.length ? tradingGates.filter((g) => g.pass).length : null}
+                  gatesTotal={tradingGates.length || null}
                   trendBullPct={detail.investor_summary?.regime_bull_pct ?? null}
                   vsFairValuePct={detail.investor_summary && detail.investor_summary.fair_value > 0 ? assessmentPctForHeader : null}
                   patternScore={detail.investor_summary?.pattern_score ?? null}

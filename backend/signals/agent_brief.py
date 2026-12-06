@@ -88,9 +88,9 @@ def diff_states(prev: dict[str, dict], curr: dict[str, dict], watch: set[str], h
             if p.get("price") and p.get("stop"):
                 pgap = (p["price"] / p["stop"] - 1.0) * 100.0
             if gap <= NEAR_STOP_PCT and (pgap is None or pgap > NEAR_STOP_PCT):
-                txt = f"Price ${price:,.2f} is {gap:.1f}% above the stop ${stop:,.2f}." if gap >= 0 else \
-                      f"Price ${price:,.2f} closed below the stop ${stop:,.2f}."
-                items.append(_item(t, "near_stop", "down", f"{t}: {'near' if gap >= 0 else 'below'} its stop", txt, h))
+                txt = f"Price ${price:,.2f} is {gap:.1f}% above the short-term stop ${stop:,.2f}." if gap >= 0 else \
+                      f"Price ${price:,.2f} is below the short-term stop ${stop:,.2f}. Long-term holders: see the holder action."
+                items.append(_item(t, "near_stop", "down", f"{t}: {'near' if gap >= 0 else 'below'} its short-term stop", txt, h))
         ed, ped = c.get("earnings_days"), p.get("earnings_days")
         if isinstance(ed, (int, float)) and 0 <= ed <= EARNINGS_DAYS:
             if not isinstance(ped, (int, float)) or ped > EARNINGS_DAYS or ped < ed:
