@@ -350,7 +350,7 @@ export function IncomeBookPanel({ onTickerClick }: Props) {
         )}
 
         <p className="mt-2 text-[13px] text-slate-500">
-          Scanned {plan?.scanned_count ?? 0} of {plan?.universe_size ?? 0} tickers ({plan?.signal_source}) ·{" "}
+          Scanned {plan?.scanned_count ?? 0} tickers ·{" "}
           {plan?.candidate_pool_count ?? 0} swing candidates · as-of {plan?.as_of ?? "—"}
         </p>
       </div>
