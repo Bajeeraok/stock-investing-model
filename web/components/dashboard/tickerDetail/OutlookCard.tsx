@@ -108,7 +108,7 @@ export function OutlookCard({ ticker, modelHorizons }: { ticker: string; modelHo
         <span><span className="mr-1 inline-block h-0.5 w-3 bg-slate-200 align-middle" />Typical</span>
         <span>Dashed: today</span>
       </div>
-      <ul className="mt-2 space-y-1.5 text-[13px]">
+      <ul className="mt-3 space-y-3 text-[13px]">
         {d.horizons.map((h) => {
           const m = modelFor(h.days);
           return (
@@ -121,30 +121,31 @@ export function OutlookCard({ ticker, modelHorizons }: { ticker: string; modelHo
                   markerLabel="50% = coin flip"
                   tone={h.lean === "Leans up" ? "emerald" : h.lean === "Leans down" ? "rose" : "slate"}
                 />
-                <span className="w-10 shrink-0 text-right font-mono text-[12px] text-slate-200">{h.up_pct}%</span>
+                <span className="w-10 shrink-0 text-right font-mono text-[12px] text-slate-200" title={`${h.up_pct}% chance higher`}>{h.up_pct}%</span>
               </div>
-              <span className="font-medium text-slate-200">{h.label}:</span>{" "}
-              <span className={clsx("font-semibold",
-                h.lean === "Leans up" ? "text-emerald-300" : h.lean === "Leans down" ? "text-rose-300" : "text-slate-300")}>
-                {h.lean}
-              </span>{" "}
-              <span className="text-slate-300">
-                ({h.up_pct}% chance higher). Typical {usd(h.target)} ({h.median_pct >= 0 ? "+" : ""}{h.median_pct}%), likely range{" "}
-                {usd(h.range_low)}–{usd(h.range_high)}, bad case {usd(h.bad_case)}.
-              </span>
+              <div className="mt-0.5 pl-[4.5rem] flex flex-wrap gap-x-3 text-[12px] tabular-nums text-slate-400">
+                <span className={clsx("font-semibold",
+                  h.lean === "Leans up" ? "text-emerald-300" : h.lean === "Leans down" ? "text-rose-300" : "text-slate-300")}>
+                  {h.lean}
+                </span>
+                <span>Typical <span className="text-slate-200">{usd(h.target)}</span> ({h.median_pct >= 0 ? "+" : ""}{h.median_pct}%)</span>
+                <span>Range {usd(h.range_low)}–{usd(h.range_high)}</span>
+                <span>Bad <span className="text-rose-300/90">{usd(h.bad_case)}</span></span>
+                {h.thin && <span className="text-amber-400/80">Low confidence</span>}
+              </div>
               {m && (
-                <span className="text-slate-500"> Model: {Math.round(m.ml_prob!)}% chance of +{m.ml_target_gain_pct}% (unproven).</span>
+                <p className="pl-[4.5rem] text-[11.5px] text-slate-500">Model: {Math.round(m.ml_prob!)}% chance of +{m.ml_target_gain_pct}% (unproven)</p>
               )}
-              {h.thin && <span className="text-amber-400/80"> Few past periods, low confidence.</span>}
             </li>
           );
         })}
       </ul>
-      <p className="mt-2 text-[12px] text-slate-500">
+      <details className="mt-3 text-[12px] text-slate-500">
+        <summary className="cursor-pointer">How it&apos;s built</summary>
         From {d.history_years} years of this ticker&apos;s prices{d.setup ? `; short periods use past days like today (${d.setup}) when there are enough` : ""}.
         Uses the stock&apos;s own swings with a market-average drift, since one stock&apos;s past run doesn&apos;t reliably repeat.
         Likely range = middle 50% of outcomes; bad case = worst 10%.
-      </p>
+      </details>
     </section>
   );
 }

@@ -11,13 +11,10 @@ function CalView({ cal, actualLabel }: { cal: Calibration; actualLabel: string }
     n: b.n,
   }));
   return (
-    <div className="mt-1 flex flex-wrap items-start gap-3">
+    <div className="mt-2 flex flex-wrap items-start gap-x-4 gap-y-1">
       <CalibrationChart points={pts} />
-      <div className="min-w-[200px] flex-1">
-        <div className="text-[12px] text-slate-500">
-          Across: what we said · Up: what happened. On the dashed line = odds were right; below it = too hopeful.
-        </div>
-        <details className="mt-1">
+      <div className="min-w-[180px] flex-1">
+        <details>
           <summary className="cursor-pointer text-[12px] text-slate-500">Numbers</summary>
           <CalTable cal={cal} actualLabel={actualLabel} />
         </details>
@@ -28,18 +25,18 @@ function CalView({ cal, actualLabel }: { cal: Calibration; actualLabel: string }
 
 function pp(n: number | null | undefined): string {
   if (n == null || !Number.isFinite(n)) return "—";
-  return `${n >= 0 ? "+" : ""}${n.toFixed(1)} pts`;
+  return `${n >= 0 ? "+" : ""}${n.toFixed(0)}`;
 }
 
 export function CalTable({ cal, actualLabel }: { cal: Calibration; actualLabel: string }) {
   return (
-    <table className="mt-1 w-full text-[13px]">
+    <table className="mt-1 w-full text-[12px] tabular-nums whitespace-nowrap">
       <thead className="text-slate-500">
         <tr className="text-left">
           <th className="pr-2 font-normal">We said</th>
           <th className="pr-2 font-normal">Avg said</th>
           <th className="pr-2 font-normal">{actualLabel}</th>
-          <th className="pr-2 font-normal">Gap</th>
+          <th className="pr-2 font-normal">Gap (pts)</th>
           <th className="font-normal">Calls</th>
         </tr>
       </thead>
@@ -105,7 +102,7 @@ export default function TrackErrorCard({ data }: { data: TrackRecordResponse }) 
     <div className="rounded-lg border border-slate-800 bg-slate-900/40 p-3 text-[13px] text-slate-300">
       <div className="mb-2 text-sm font-semibold text-slate-200">How far off were we?</div>
 
-      <div className="mb-3">
+      <div className="mb-4">
         <div className="font-medium text-slate-200">
           {lbl.title} <span className="font-normal text-slate-500">(5 days, {errScope})</span>
         </div>
@@ -144,7 +141,7 @@ export default function TrackErrorCard({ data }: { data: TrackRecordResponse }) 
         <SizedLine e={es?.swing} />
       </div>
 
-      <div className="mb-3">
+      <div className="mb-4">
         <div className="font-medium text-slate-200">
           Model odds check · {gains} within 1 month{" "}
           {prob && <span className="font-normal text-slate-500">({prob.scope}, {prob.cal.n} calls)</span>}
@@ -174,7 +171,8 @@ export default function TrackErrorCard({ data }: { data: TrackRecordResponse }) 
         )}
       </div>
 
-      <div className="mt-2 text-[13px] text-slate-600">
+      <div className="mt-3 text-[12px] text-slate-500">
+        Charts: across = what we said, up = what happened; on the dashed line = odds were right, below = too hopeful.
         Gap within ±10 pts is green. Under 30 calls is grey: too few to trust. All stocks: More → Model check. Education only, not advice.
       </div>
     </div>

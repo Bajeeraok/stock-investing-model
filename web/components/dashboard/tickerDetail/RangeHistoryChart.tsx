@@ -48,7 +48,9 @@ export function RangeHistoryChart({ rows, height = 150 }: { rows: RangeHistoryRo
               tickFormatter={(v: number) => fmt(v)}
             />
             <Tooltip
-              contentStyle={{ background: "#0f172a", border: "1px solid #334155", fontSize: 12 }}
+              contentStyle={{ background: "#0f172a", border: "1px solid #334155", fontSize: 12, padding: "4px 8px" }}
+              itemStyle={{ color: "#e2e8f0", padding: 0 }}
+              labelStyle={{ color: "#94a3b8" }}
               formatter={(v: unknown, name: string) => (Array.isArray(v) ? [`${fmt(v[0])}–${fmt(v[1])}`, name] : [fmt(Number(v)), name])}
             />
             {hasRange && <Bar dataKey="range" name="Predicted range" fill="rgba(100,116,139,0.45)" barSize={10} radius={3} isAnimationActive={false} />}

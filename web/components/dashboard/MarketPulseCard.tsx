@@ -278,14 +278,28 @@ function DailyLog({ log }: { log: NonNullable<NonNullable<MarketPulse["scorecard
   return (
     <div>
       <p className="text-[13px] text-slate-400 mb-1">Daily log · pre-open call vs actual</p>
-      {Object.entries(log.summary).map(([sym, s]) => (
-        <p key={sym} className="text-[12px] text-slate-500 tabular-nums">
-          <span className="text-slate-300 font-mono">{sym}</span> · {s.days} days · direction{" "}
-          {s.direction_right_pct != null ? `${s.direction_right_pct}% (n=${s.direction_calls})` : "—"} · in range{" "}
-          {s.in_range_pct != null ? `${s.in_range_pct}%` : "—"} ({s.closed_above} above, {s.closed_below} below) · open off by{" "}
-          {s.avg_abs_open_err_pct != null ? `${s.avg_abs_open_err_pct}%` : "—"} · close vs median {pct(s.avg_close_err_pct)}
-        </p>
-      ))}
+      <table className="w-full text-[12px] tabular-nums">
+        <thead className="text-slate-500">
+          <tr className="text-left">
+            <th className="pr-2 font-normal" />
+            <th className="pr-2 font-normal">Direction</th>
+            <th className="pr-2 font-normal">In range</th>
+            <th className="pr-2 font-normal">Open off</th>
+            <th className="font-normal">Close vs mid</th>
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(log.summary).map(([sym, s]) => (
+            <tr key={sym} className="text-slate-300 whitespace-nowrap">
+              <td className="pr-2 font-mono" title={`${s.days} days`}>{sym}</td>
+              <td className="pr-2" title={`${s.direction_calls} calls`}>{s.direction_right_pct != null ? `${s.direction_right_pct}%` : "—"}</td>
+              <td className="pr-2" title={`${s.closed_above} closed above, ${s.closed_below} below`}>{s.in_range_pct != null ? `${s.in_range_pct}%` : "—"}</td>
+              <td className="pr-2">{s.avg_abs_open_err_pct != null ? `${s.avg_abs_open_err_pct}%` : "—"}</td>
+              <td>{pct(s.avg_close_err_pct)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <div className="mt-2 grid gap-3 sm:grid-cols-2">
         {Object.keys(log.summary).map((sym) => (
           <div key={sym}>
@@ -366,10 +380,10 @@ function HitGrid({ days }: { days: ScoredDay[] }) {
     ["10:30", (d) => cell(d["10:30"]?.hit)],
     ["12:30", (d) => cell(d["12:30"]?.hit)],
   ];
-  const grid = { gridTemplateColumns: `4rem repeat(${cols.length}, minmax(0, 1fr))` };
+  const grid = { gridTemplateColumns: `3.25rem repeat(${cols.length}, minmax(0, 1fr))` };
   return (
     <div className="mt-2 overflow-x-auto">
-      <div className="min-w-[360px] space-y-0.5">
+      <div className="min-w-[300px] space-y-1">
         <div className="grid items-center gap-0.5" style={grid}>
           <span className="text-[11px] text-slate-500">SPY close</span>
           {cols.map((d) => (
@@ -396,17 +410,14 @@ function HitGrid({ days }: { days: ScoredDay[] }) {
             ))}
           </div>
         ))}
-        <div className="grid gap-0.5 text-[10px] text-slate-500" style={grid}>
-          <span />
-          {cols.map((d, i) => (
-            <span key={d.date} className="text-center">
-              {i === 0 || i === cols.length - 1 || i % 5 === 0 ? d.date.slice(5) : ""}
-            </span>
-          ))}
+        <div className="flex justify-between pl-[3.25rem] text-[10.5px] text-slate-500 whitespace-nowrap tabular-nums">
+          {cols.length > 0 && <span>{cols[0].date.slice(5)}</span>}
+          {cols.length > 2 && <span>{cols[Math.floor(cols.length / 2)].date.slice(5)}</span>}
+          {cols.length > 1 && <span>{cols[cols.length - 1].date.slice(5)}</span>}
         </div>
       </div>
       <p className="mt-1 text-[11px] text-slate-500">
-        Oldest → newest. Green square = direction call right, red = wrong, grey = no call / not scored.
+        Green = direction right · red = wrong · grey = not scored.
       </p>
     </div>
   );
