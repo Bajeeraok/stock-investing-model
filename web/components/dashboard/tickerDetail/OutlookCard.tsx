@@ -102,6 +102,26 @@ export function OutlookCard({ ticker, modelHorizons }: { ticker: string; modelHo
       </div>
       {d.reason && <p className="mt-1 text-[13px] text-slate-300">{d.reason}</p>}
       {d.price != null && <FanChart price={d.price} horizons={d.horizons} />}
+      {(() => {
+        const h3 = d.horizons.find((h) => h.days === 63);
+        if (!h3 || d.price == null) return null;
+        const pct = (v: number) => `${v >= d.price! ? "+" : ""}${((v / d.price! - 1) * 100).toFixed(1)}%`;
+        const tags = [
+          { k: "Good", v: h3.range_high, c: "border-emerald-500/40 text-emerald-300" },
+          { k: "Typical", v: h3.target, c: "border-slate-500/50 text-slate-200" },
+          { k: "Bad", v: h3.bad_case, c: "border-rose-500/40 text-rose-300" },
+        ];
+        return (
+          <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[12px] tabular-nums">
+            <span className="text-slate-400">In 3 months:</span>
+            {tags.map((t) => (
+              <span key={t.k} className={clsx("rounded-full border px-2 py-0.5", t.c)}>
+                {t.k} {usd(t.v)} <span className="opacity-70">{pct(t.v)}</span>
+              </span>
+            ))}
+          </div>
+        );
+      })()}
       <div className="flex flex-wrap gap-x-3 text-[11px] text-slate-500">
         <span><span className="mr-1 inline-block h-2 w-3 rounded-sm bg-emerald-500/40" />Likely range (middle half)</span>
         <span><span className="mr-1 inline-block h-2 w-3 rounded-sm bg-rose-500/30" />Down to the bad case (worst 10%)</span>

@@ -1013,6 +1013,7 @@ export function TickerDetailModal({
                   vsFairValuePct={detail.investor_summary && detail.investor_summary.fair_value > 0 ? assessmentPctForHeader : null}
                   patternScore={detail.investor_summary?.pattern_score ?? null}
                   confidencePct={headlineScore.confidencePct}
+                  gates={tradingGates}
                 />
               )}
             </div>

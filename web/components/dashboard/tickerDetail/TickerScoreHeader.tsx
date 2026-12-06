@@ -45,6 +45,7 @@ export type ScoreHeaderProps = {
   vsFairValuePct: number | null;
   patternScore: number | null;
   confidencePct: number | null;
+  gates?: { id: string; label: string; pass: boolean; detail?: string }[];
 };
 
 /** Score ring, four sub-scores and the call, at the top of the ticker page. Display only. */
@@ -115,6 +116,25 @@ export function TickerScoreHeader(p: ScoreHeaderProps) {
           </div>
         ))}
       </div>
+      {!!p.gates?.length && (
+        <div className="mt-2.5 space-y-1 border-t border-td-line pt-2 text-[12px]">
+          {[
+            { k: "Helps", list: p.gates.filter((g) => g.pass), c: "border-td-accent/35 text-td-accent", mark: "✓" },
+            { k: "Blocks", list: p.gates.filter((g) => !g.pass), c: "border-td-crit/35 text-td-crit", mark: "✕" },
+          ]
+            .filter((x) => x.list.length)
+            .map((x) => (
+              <div key={x.k} className="flex flex-wrap items-center gap-1">
+                <span className="w-12 shrink-0 text-td-muted">{x.k}</span>
+                {x.list.map((g) => (
+                  <span key={g.id} title={g.detail} className={clsx("rounded-full border px-2 py-0.5", x.c)}>
+                    {x.mark} {g.label.replace(/\s*\(.*\)$/, "")}
+                  </span>
+                ))}
+              </div>
+            ))}
+        </div>
+      )}
     </div>
   );
 }
