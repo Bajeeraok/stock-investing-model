@@ -205,6 +205,7 @@ export function EventRiskStrip({
   onTickerClick?: (ticker: string) => void;
 }) {
   const rows = payload?.rows ?? [];
+  const [expanded, setExpanded] = useState(false);
   if (!rows.length) return null;
 
   return (
@@ -223,11 +224,39 @@ export function EventRiskStrip({
         <Target className="h-4 w-4 text-slate-600 shrink-0" aria-hidden />
       </div>
 
-      <div className="space-y-2">
-        {rows.map((row) => (
-          <EventRiskCard key={row.ticker} row={row} onTickerClick={onTickerClick} />
-        ))}
-      </div>
+      {expanded ? (
+        <div className="space-y-2">
+          {rows.map((row) => (
+            <EventRiskCard key={row.ticker} row={row} onTickerClick={onTickerClick} />
+          ))}
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-1.5">
+          {rows.map((row) => {
+            const er = row.earnings_days_until != null && row.earnings_days_until >= 0 && row.earnings_days_until <= 14;
+            return (
+              <button
+                key={row.ticker}
+                type="button"
+                onClick={() => onTickerClick?.(row.ticker)}
+                className="rounded-lg border border-amber-500/25 bg-slate-900/70 px-2 py-1 text-[12px] tabular-nums hover:bg-slate-800/60"
+                title={row.pre_earnings_bias ? `Pre-earnings ${row.pre_earnings_bias}` : undefined}
+              >
+                <span className="font-mono font-semibold text-amber-100">{row.ticker}</span>
+                {row.expected_move_pct != null && <span className="text-slate-400"> ±{row.expected_move_pct.toFixed(1)}%</span>}
+                {er && <span className="text-amber-300/90"> · ER {row.earnings_days_until}d</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={() => setExpanded((e) => !e)}
+        className="text-[11.5px] font-semibold text-amber-300/90 hover:brightness-110 inline-flex items-center gap-1"
+      >
+        {expanded ? <>Compact view <ChevronUp className="h-3 w-3" /></> : <>Details, odds &amp; targets <ChevronDown className="h-3 w-3" /></>}
+      </button>
     </div>
   );
 }

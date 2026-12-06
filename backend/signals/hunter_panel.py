@@ -99,6 +99,9 @@ def hunter_call(item: dict[str, Any]) -> tuple[HunterCall, str]:
         return "wait", f"Gates green but the trend is weak (score {score:.0f}{', DOWN' if regime == 'DOWN' else ''}) — wait for it to firm up." if score is not None else "Gates green but the trend is weak — wait."
     if cleared:
         return "wait", f"Gates green, model still at {model_word} — wait for it to confirm before adding."
+    blocking = [str(b).capitalize() for b in item.get("blocking") or [] if b]
+    if blocking:
+        return "wait", f"Waiting on {' and '.join(blocking[:2])}{' +more' if len(blocking) > 2 else ''}."
     return "wait", f"{missing} more gate{'s' if missing != 1 else ''} to clear before this is a buy."
 
 
@@ -136,6 +139,8 @@ def _row_to_hunter_item(
         "tactical_t1": row.get("tactical_t1"),
         "tactical_stop": row.get("tactical_stop"),
         "falling_knife": bool(row.get("falling_knife")),
+        "blocking": [str(g.get("label") or g.get("id")) for g in (rs.get("gates") or [])
+                     if isinstance(g, dict) and g.get("pass") is False],
     }
 
 
