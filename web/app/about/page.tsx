@@ -25,7 +25,7 @@ const FEATURES = [
   },
   {
     title: "Stops, targets and maximum loss",
-    body: "Every idea shows where it is wrong, what it could make and how much of the portfolio it should be.",
+    body: "Every idea shows where it is wrong and what it could make, plus a position-size calculator based on the risk you choose.",
   },
   {
     title: "Market weather",
