@@ -43,7 +43,7 @@ const FEATURES = [
 
 const POWER = [
   { n: "128", label: "US stocks and ETFs scored every night" },
-  { n: "10 years", label: "of daily prices behind every outlook" },
+  { n: "Since 2000", label: "daily prices behind each stock's odds and the market storm check (or since listing)" },
   { n: "4–5", label: "entry checks every buy must clear: trend, value, momentum, odds" },
   { n: "23,679", label: "call outcomes already checked against what happened and vs SPY, at 1 day to 3 months" },
   { n: "24", label: "automatic consistency checks per ticker, every night" },
