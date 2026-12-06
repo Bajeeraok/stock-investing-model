@@ -89,9 +89,9 @@ export default function About() {
 
         <section className="border-t border-slate-800 py-14">
           <h2 className="text-2xl font-bold">What it does</h2>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
             {FEATURES.map((f) => (
-              <div key={f.title} className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+              <div key={f.title} className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5">
                 <h3 className="font-semibold text-slate-100">{f.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-400">{f.body}</p>
               </div>
@@ -104,10 +104,10 @@ export default function About() {
           <p className="mt-2 max-w-2xl text-sm text-slate-400">
             Counted, not rounded up. A new rule goes live only after it passes a strict statistical test, after trading costs.
           </p>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
             {POWER.map((x) => (
-              <div key={x.label} className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
-                <p className="text-3xl font-extrabold tabular-nums text-emerald-400">{x.n}</p>
+              <div key={x.label} className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5">
+                <p className="text-2xl font-extrabold tabular-nums text-emerald-400 sm:text-3xl">{x.n}</p>
                 <p className="mt-1 text-sm leading-relaxed text-slate-400">{x.label}</p>
               </div>
             ))}
