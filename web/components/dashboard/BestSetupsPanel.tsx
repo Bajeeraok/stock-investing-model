@@ -266,6 +266,77 @@ export function bestSetupEdges(data: BestSetupsResponse | null): Record<string, 
   return out;
 }
 
+function weekOf(iso: string): string {
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+
+/** Same plan for every reader: this week's qualifying setups, else the closest names and what each waits on. */
+export function WeeklyPlanCard({ data, onTickerClick }: { data: BestSetupsResponse; onTickerClick?: (t: string) => void }) {
+  const modes = data.report?.modes;
+  if (!modes) return null;
+  const seen = new Set<string>();
+  const pick = (rows: SetupRow[]) =>
+    rows
+      .filter((r) => !seen.has(r.ticker) && seen.add(r.ticker))
+      .sort((a, b) => (b.edge_pct ?? -99) - (a.edge_pct ?? -99));
+  const picks = pick(Object.values(modes).flatMap((m) => m?.picks ?? [])).slice(0, 5);
+  const watch = picks.length ? [] : pick(Object.values(modes).flatMap((m) => m?.next_up ?? [])).slice(0, 3);
+  const rows = picks.length ? picks : watch;
+  return (
+    <div className="rounded-xl border border-td-line bg-td-surface2/40 p-3 space-y-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-sm font-semibold text-slate-100">This week&apos;s plan · week of {weekOf(data.report!.as_of)}</p>
+        <span className="text-[12px] text-slate-500">
+          {picks.length ? `${picks.length} setup${picks.length > 1 ? "s" : ""} clear every entry check` : "No new entries this week — closest names to watch"}
+        </span>
+      </div>
+      {rows.length === 0 ? (
+        <p className="text-[13px] text-slate-500">Nothing is close to qualifying. Cash is a position.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-[13px]">
+            <thead>
+              <tr className="text-left text-slate-500">
+                <th className="py-1 pr-3 font-medium">Ticker</th>
+                <th className="py-1 pr-3 font-medium">Entry zone</th>
+                <th className="py-1 pr-3 font-medium">Stop</th>
+                <th className="py-1 pr-3 font-medium">Target</th>
+                <th className="py-1 pr-3 font-medium">{picks.length ? "Reward : risk" : "Waiting on"}</th>
+              </tr>
+            </thead>
+            <tbody className="font-mono">
+              {rows.map((r) => (
+                <tr key={r.ticker} className="border-t border-td-line/60">
+                  <td className="py-1 pr-3">
+                    <button type="button" className="font-semibold text-td-info hover:underline" onClick={() => onTickerClick?.(r.ticker)}>
+                      {r.ticker}
+                    </button>
+                  </td>
+                  <td className="py-1 pr-3 text-slate-200">{usd(r.band_low)}–{usd(r.band_high)}</td>
+                  <td className="py-1 pr-3 text-red-400">{usd(r.stop)}</td>
+                  <td className="py-1 pr-3 text-emerald-400">{usd(r.target)}</td>
+                  <td className="py-1 pr-3 font-sans text-slate-400">
+                    {picks.length
+                      ? r.rr != null ? `${r.rr.toFixed(1)} : 1` : "—"
+                      : (r.gates_failing?.length ? r.gates_failing : r.blockers).slice(0, 2).join(", ").replace(/_/g, " ").toLowerCase() || "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="text-[12px] text-slate-500">
+        Same list for every reader, not personal advice. Rebuilt nightly; a name drops off if its entry checks fail.
+      </p>
+    </div>
+  );
+}
+
 export function BestSetupsPanel({
   onTickerClick,
   data,
@@ -292,6 +363,7 @@ export function BestSetupsPanel({
 
   return (
     <div className="space-y-3">
+      <WeeklyPlanCard data={data} onTickerClick={onTickerClick} />
       <div className="flex flex-wrap items-center gap-2">
         {(["swing", "owner"] as Mode[]).map((k) => (
           <button
