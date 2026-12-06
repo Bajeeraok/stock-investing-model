@@ -1,5 +1,6 @@
 "use client";
 
+import { AgentBriefCard } from "./dashboard/today/AgentBriefCard";
 import { ModelCheckPanel } from "./dashboard/ModelCheckPanel";
 import { InvestorRulesPanel } from "./dashboard/InvestorRulesPanel";
 import { ResearchPanel } from "./dashboard/ResearchPanel";
@@ -1219,6 +1220,7 @@ export function Dashboard({ data, onRefresh, loading, isRefreshing = false, stal
               {degradedMode && <DegradedDataBanner degradedMode={degradedMode} sources={degradedSources} compact />}
               <div className="grid gap-4 xl:grid-cols-2 items-start">
                 <div className="space-y-4 min-w-0">
+                  <AgentBriefCard onTickerClick={openTickerDetail} />
                   <BestSetupsTodayCard
                     data={bestSetups.data}
                     onTickerClick={openTickerDetail}

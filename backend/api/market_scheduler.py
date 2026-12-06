@@ -177,6 +177,16 @@ def _run_signal_warm_job() -> None:
         logger.exception("[market-scheduler] signal warm job failed")
 
 
+def _run_agent_brief_job() -> None:
+    try:
+        from config_loader import load_config
+        from signals.agent_brief import send_brief
+
+        logger.info("[market-scheduler] agent brief: %s", send_brief(load_config()))
+    except Exception:
+        logger.exception("[market-scheduler] agent brief failed")
+
+
 def _run_quote_tick_job() -> None:
     try:
         from alerts.market_hours import is_us_market_hours
@@ -301,6 +311,18 @@ def start() -> None:
             coalesce=True,
             misfire_grace_time=600,
         )
+    _scheduler.add_job(
+        _run_agent_brief_job,
+        "cron",
+        minute=45,
+        hour=9,
+        day_of_week="mon-fri",
+        id="agent_brief",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=3600,
+    )
     _scheduler.add_job(
         _run_day_range_score_job,
         "cron",

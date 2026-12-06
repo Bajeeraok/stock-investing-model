@@ -36,6 +36,7 @@ import type { DayLow } from "./tickerDetail/TickerDecisionHero";
 import { apiUrl, fetchJsonWithRetry, formatFetchError, isMobileLikeBrowser } from "@/lib/apiBase";
 import { pctPriceVsFairValue } from "@/lib/valuationPct";
 import { computeActionableScore } from "@/lib/actionableScore";
+import { TickerScoreHeader } from "./tickerDetail/TickerScoreHeader";
 
 /** Traffic-light headline for retail: execution vs research vs avoid (aligned with FV + regime + pattern + optional news). */
 export type RetailActionLight = "red" | "yellow" | "green" | "neutral";
@@ -999,45 +1000,20 @@ export function TickerDetailModal({
                 </div>
               )}
               {detail && !loading && (
-                <div className="mt-1.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto text-[12px] font-mono [scrollbar-width:none]">
-                  {headlineScore.actionable != null && (
-                    <span
-                      className="shrink-0 whitespace-nowrap px-2 py-0.5 rounded-full border border-td-line bg-td-surface2 text-td-text"
-                      title={[
-                        "Same composite score as the 100-ticker list",
-                        `Confidence-adjusted ${Math.round(headlineScore.actionable)}`,
-                        headlineScore.setup != null ? `Setup ${Math.round(headlineScore.setup)}/100` : null,
-                        headlineScore.confidencePct != null ? `Model confidence ${Math.round(headlineScore.confidencePct)}%` : null,
-                      ].filter(Boolean).join(" · ")}
-                    >
-                      Score <span className="font-bold">{Math.round(Number((detail as { score?: number | null }).score ?? headlineScore.actionable))}</span>
-                    </span>
-                  )}
-                  <span
-                    className={clsx(
-                      "shrink-0 whitespace-nowrap px-2 py-0.5 rounded-full border",
-                      headerRegime === "UP" && "border-td-accent/40 text-td-accent",
-                      headerRegime === "DOWN" && "border-td-crit/40 text-td-crit",
-                      headerRegime === "EXTENDED" && "border-td-warn/40 text-td-warn",
-                      headerRegime === "NEUTRAL" && "border-td-line text-td-muted",
-                    )}
-                  >
-                    {headerRegime}
-                  </span>
-                  {detail.investor_summary && (
-                    <span
-                      className={clsx(
-                        "shrink-0 whitespace-nowrap px-2 py-0.5 rounded-full border",
-                        // (price-FV)/FV: negative = discount (constructive), positive = premium
-                        assessmentPctForHeader <= 0 ? "border-td-info/40 text-td-info" : "border-td-warn/40 text-td-warn",
-                      )}
-                      title="Price vs model fair value"
-                    >
-                      {assessmentPctForHeader <= 0 ? "Below FV " : "Above FV "}
-                      {Math.abs(assessmentPctForHeader).toFixed(1)}%
-                    </span>
-                  )}
-                </div>
+                <TickerScoreHeader
+                  ticker={ticker}
+                  score={(() => {
+                    const v = (detail as { score?: number | null }).score ?? headlineScore.actionable;
+                    return v != null && Number.isFinite(Number(v)) ? Number(v) : null;
+                  })()}
+                  verdict={{ title: headerActionStatus.title, light: headerActionStatus.light }}
+                  gatesPassed={tradingGates.length ? gatesPassedCount : null}
+                  gatesTotal={tradingGates.length ? gatesTotal : null}
+                  trendBullPct={detail.investor_summary?.regime_bull_pct ?? null}
+                  vsFairValuePct={detail.investor_summary && detail.investor_summary.fair_value > 0 ? assessmentPctForHeader : null}
+                  patternScore={detail.investor_summary?.pattern_score ?? null}
+                  confidencePct={headlineScore.confidencePct}
+                />
               )}
             </div>
             {layout === "pane" && onExpand && (
@@ -1068,7 +1044,7 @@ export function TickerDetailModal({
           )}
           {/* Mobile / tablet tab strip — desktop gets the left sidebar below */}
           {detail && !loading && (
-            <div className={clsx("flex overflow-x-auto border-t border-td-line px-2", wide && "lg:hidden")} role="tablist" aria-label="Ticker sections">
+            <div className={clsx("flex gap-1.5 overflow-x-auto px-4 sm:px-6 pb-2.5 [scrollbar-width:none]", wide && "lg:hidden")} role="tablist" aria-label="Ticker sections">
               {MODAL_TABS.map(({ id, label }) => (
                 <button
                   key={id}
@@ -1077,8 +1053,8 @@ export function TickerDetailModal({
                   aria-selected={modalTab === id}
                   onClick={() => setModalTab(id)}
                   className={clsx(
-                    "shrink-0 px-3 py-2.5 text-[13px] font-semibold border-b-2 -mb-px transition-colors",
-                    modalTab === id ? "text-td-text border-td-accent" : "text-td-muted border-transparent hover:text-td-text",
+                    "shrink-0 rounded-full border px-3 py-1.5 text-[13px] font-semibold transition-colors",
+                    modalTab === id ? "border-td-accent bg-td-accent-weak text-td-accent" : "border-td-line text-td-muted hover:text-td-text",
                   )}
                 >
                   {label}
