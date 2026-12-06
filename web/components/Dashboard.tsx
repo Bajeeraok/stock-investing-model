@@ -1350,7 +1350,6 @@ export function Dashboard({ data, onRefresh, loading, isRefreshing = false, stal
                   </p>
                 </div>
               </ToggleSection>
-              <ModelDisclaimer className="text-[11px] text-slate-600 leading-snug flex items-start gap-1.5 max-w-4xl" />
             </div>
           )}
 
@@ -1370,7 +1369,6 @@ export function Dashboard({ data, onRefresh, loading, isRefreshing = false, stal
               {planSub === "income" && (
                 <div className="space-y-4">
                   <IncomeBookPanel onTickerClick={openTickerDetail} />
-                  <ModelDisclaimer className="text-[11px] text-slate-600 leading-snug flex items-start gap-1.5 max-w-4xl" />
                 </div>
               )}
               {planSub === "opportunities" && (
@@ -1809,7 +1807,6 @@ export function Dashboard({ data, onRefresh, loading, isRefreshing = false, stal
                         message={data.performance_vs_benchmark?.message}
                         as_of={data.performance_vs_benchmark?.as_of}
                       />
-                      <ModelDisclaimer className="mt-4 text-[11px] text-slate-600 leading-snug flex items-start gap-1.5 max-w-4xl" />
                     </ToggleSection>
                   )}
                   <DecisionJournalPanel />
@@ -2123,6 +2120,9 @@ export function Dashboard({ data, onRefresh, loading, isRefreshing = false, stal
               )}
             </div>
           )}
+          <ModelDisclaimer
+            className={clsx("text-[11px] text-slate-600 leading-snug flex items-start gap-1.5 max-w-4xl", !showPane && "md:hidden")}
+          />
         </main>
 
         {showPane && selectedTicker && detailExpanded && (

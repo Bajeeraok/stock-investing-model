@@ -481,13 +481,13 @@ export function TickerDecisionHero({
       {/* Reason + levels */}
       <div className="grid sm:grid-cols-[1.2fr_1fr] gap-4 px-4 sm:px-5 py-4">
         <div className="min-w-0">
-          {reason?.headline && (
+          {!compact && reason?.headline && (
             <p className="text-[15px] text-td-text leading-snug text-balance">{reason.headline}</p>
           )}
-          {reason?.wait_plain && (
+          {!compact && reason?.wait_plain && (
             <p className="text-[13px] text-td-text/75 mt-2 leading-relaxed rounded-md border-l-2 border-td-warn/60 bg-td-warn/5 px-2.5 py-1.5">{reason.wait_plain}</p>
           )}
-          {!reason?.headline && actionStatus.subtitle && (
+          {!compact && !reason?.headline && actionStatus.subtitle && (
             <p className="text-[13.5px] text-td-text/90 leading-snug">{actionStatus.subtitle}</p>
           )}
           {factors.length > 0 && (

@@ -454,6 +454,23 @@ function StormMeter() {
       <div className="mt-1.5 h-2 rounded-full bg-td-line/60" aria-label={`${sp.past_ended_by_now_pct}% of past spells were over by now`}>
         <div className="h-2 rounded-full bg-amber-400" style={{ width: `${pctDone}%` }} />
       </div>
+      {d.recent_spells.length > 0 && (() => {
+        const bars = [...d.recent_spells.slice(0, 8)].reverse();
+        const max = Math.max(sp.days, ...bars.map((b) => b.days));
+        return (
+          <div className="mt-2" aria-label="Length of recent spells vs this one">
+            <div className="flex items-end gap-1 h-10">
+              {bars.map((b) => (
+                <div key={b.start} className="flex-1 rounded-sm bg-td-line" style={{ height: `${Math.max(6, (100 * b.days) / max)}%` }}
+                  title={`${b.start}: ${b.days} sessions, ${b.max_drawdown_pct}%`} />
+              ))}
+              <div className="flex-1 rounded-sm bg-amber-400" style={{ height: `${Math.max(6, (100 * sp.days) / max)}%` }}
+                title={`Now: ${sp.days} sessions, ${sp.max_drawdown_pct}%`} />
+            </div>
+            <p className="mt-0.5 text-[11px] text-td-muted">Length of the last {bars.length} spells (grey) vs now (amber), in sessions</p>
+          </div>
+        );
+      })()}
       {sp.below_days != null && (
         <p className="mt-1.5 leading-snug">
           <b>SPY below its 50-day average on {sp.below_days} of {sp.days} sessions</b>

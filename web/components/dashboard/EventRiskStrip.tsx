@@ -197,6 +197,48 @@ function EventRiskCard({
   );
 }
 
+/** Days to earnings (x) for names reporting within 2 weeks; dot size = expected move. */
+function EarningsTimeline({ rows, onTickerClick }: { rows: EventRiskRow[]; onTickerClick?: (t: string) => void }) {
+  const er = rows
+    .filter((r) => r.earnings_days_until != null && r.earnings_days_until >= 0 && r.earnings_days_until <= 14)
+    .sort((a, b) => (a.earnings_days_until ?? 0) - (b.earnings_days_until ?? 0));
+  if (er.length < 2) return null;
+  const lanes: number[] = [];
+  const placed = er.map((r) => {
+    const d = r.earnings_days_until ?? 0;
+    let lane = lanes.findIndex((last) => d - last >= 2);
+    if (lane < 0) { lane = lanes.length; lanes.push(d); } else lanes[lane] = d;
+    return { r, d, lane };
+  });
+  const h = 18 + lanes.length * 18;
+  return (
+    <div aria-label="Earnings in the next 14 days">
+      <div className="relative" style={{ height: h }}>
+        {placed.map(({ r, d, lane }) => (
+          <button
+            key={r.ticker}
+            type="button"
+            onClick={() => onTickerClick?.(r.ticker)}
+            className="absolute -translate-x-1/2 flex items-center gap-1 text-[11px] font-mono text-amber-100 hover:text-white whitespace-nowrap"
+            style={{ left: `${4 + (d / 14) * 92}%`, top: lane * 18 }}
+            title={`${r.ticker}: earnings in ${d}d${r.expected_move_pct != null ? `, ±${r.expected_move_pct.toFixed(1)}% expected move` : ""}`}
+          >
+            <span
+              className="rounded-full bg-amber-400/80"
+              style={{ width: 6 + Math.min(10, r.expected_move_pct ?? 0), height: 6 + Math.min(10, r.expected_move_pct ?? 0) }}
+            />
+            {r.ticker}
+          </button>
+        ))}
+        <div className="absolute left-[4%] right-[4%] bottom-1 border-t border-slate-600" />
+      </div>
+      <div className="flex justify-between px-[2%] text-[10.5px] text-slate-500 tabular-nums">
+        <span>today</span><span>1 wk</span><span>2 wk</span>
+      </div>
+    </div>
+  );
+}
+
 export function EventRiskStrip({
   payload,
   onTickerClick,
@@ -231,6 +273,8 @@ export function EventRiskStrip({
           ))}
         </div>
       ) : (
+        <>
+        <EarningsTimeline rows={rows} onTickerClick={onTickerClick} />
         <div className="flex flex-wrap gap-1.5">
           {rows.map((row) => {
             const er = row.earnings_days_until != null && row.earnings_days_until >= 0 && row.earnings_days_until <= 14;
@@ -249,6 +293,7 @@ export function EventRiskStrip({
             );
           })}
         </div>
+        </>
       )}
       <button
         type="button"

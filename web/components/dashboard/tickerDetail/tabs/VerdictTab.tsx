@@ -247,7 +247,7 @@ export function VerdictTab({ ctx }: { ctx: TabCtx }) {
       className="text-[13px] text-td-muted leading-relaxed"
       title={detail.fundamentals_snapshot.detail}
     >
-      Fair value and valuation numbers reflect the latest available data, not a historical snapshot — treat them as context, not a precise calculation.
+      Fair value uses the latest data, not a past snapshot: treat it as context.
     </p>
   )}
 
