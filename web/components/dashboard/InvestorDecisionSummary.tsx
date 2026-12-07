@@ -325,6 +325,9 @@ export interface HorizonSignalPayload {
       window_sessions?: number;
       touch_history_years?: number;
       touch_sample_n?: number;
+      /** History-only odds before live calibration (20-session levels only). */
+      touch_pct_raw?: number;
+      touch_calibrated_n?: number;
       similar_touch_pct?: number;
       similar_n?: number;
       after_touch_days?: number;

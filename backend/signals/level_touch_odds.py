@@ -6,9 +6,14 @@ given day's close within the horizon window, and the median sessions until it di
 """
 from __future__ import annotations
 
+import json
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+CALIBRATION_PATH = Path(__file__).resolve().parents[1] / "artifacts" / "level_touch_calibration.json"
 
 WINDOW_SESSIONS = {"short": 20, "medium": 63, "long": 252}
 MIN_SAMPLES = 120
@@ -121,6 +126,25 @@ def touch_outcomes(
     return out
 
 
+@lru_cache(maxsize=1)
+def _calibration_table() -> dict[str, Any] | None:
+    try:
+        cal = json.loads(CALIBRATION_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    pts = cal.get("points") or []
+    return cal if len(pts) >= 2 else None
+
+
+def calibrate_touch_pct(pct: float, window: int) -> float | None:
+    """Map raw history touch odds onto what live tracking saw (same window only)."""
+    cal = _calibration_table()
+    if not cal or int(cal.get("window_sessions") or 0) != int(window):
+        return None
+    xs, ys = zip(*cal["points"])
+    return float(np.interp(float(pct), xs, ys))
+
+
 def attach_level_touch_odds(payload: dict[str, Any], ohlcv, current_price: float) -> None:
     """Add touch_pct / median_days / window_sessions to each entry-zone level in place."""
     if ohlcv is None or not (current_price and current_price > 0):
@@ -173,6 +197,11 @@ def attach_level_touch_odds(payload: dict[str, Any], ohlcv, current_price: float
             if st is None:
                 continue
             lvl["touch_pct"], lvl["median_days"], lvl["touch_sample_n"] = st
+            cal = calibrate_touch_pct(st[0], window)
+            if cal is not None:
+                lvl["touch_pct_raw"] = st[0]
+                lvl["touch_pct"] = int(round(cal))
+                lvl["touch_calibrated_n"] = int(_calibration_table().get("n") or 0)
 
 
 def forward_gain_odds(

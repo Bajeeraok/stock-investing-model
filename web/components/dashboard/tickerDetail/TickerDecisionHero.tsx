@@ -324,7 +324,7 @@ function LevelRows({
           Entry band {fmt(ez?.low)} – {fmt(ez?.high)}
           {ezWidthPct > 0 ? ` (${ezWidthPct.toFixed(1)}% wide)` : ""} — scale in across these levels, not one price
           {picked.some((l) => l.touch_pct != null) &&
-            ` · hit % = how often this stock reached the level within ${picked.find((l) => l.window_sessions)?.window_sessions ?? ""} trading days (${Math.round(picked.find((l) => l.touch_history_years)?.touch_history_years ?? 10)}y history)`}
+            ` · hit % = how often this stock reached the level within ${picked.find((l) => l.window_sessions)?.window_sessions ?? ""} trading days (${Math.round(picked.find((l) => l.touch_history_years)?.touch_history_years ?? 10)}y history${picked.some((l) => l.touch_pct_raw != null) ? ", adjusted to our live record" : ""})`}
         </p>
         {inBand && (
           <p className="text-[12px] leading-relaxed rounded-md border-l-2 border-td-accent/60 bg-td-accent/5 px-2.5 py-1.5 text-td-text/80">
@@ -356,7 +356,7 @@ function LevelRows({
               ) : lvl.touch_pct != null && lvl.median_days != null && lvl.median_days > 0 && (
                 <span
                   className="block"
-                  title={`How often this stock reached this level within ${lvl.window_sessions ?? ""} trading days over the last ${Math.round(lvl.touch_history_years ?? 10)} years (median days when it did). History, not a forecast.`}
+                  title={`How often this stock reached this level within ${lvl.window_sessions ?? ""} trading days over the last ${Math.round(lvl.touch_history_years ?? 10)} years (median days when it did).${lvl.touch_pct_raw != null ? ` History alone said ${lvl.touch_pct_raw}%; adjusted to what ${lvl.touch_calibrated_n ?? ""} tracked levels actually did, since history ran low.` : ""} Not a guarantee.`}
                 >
                   <span className={clsx("rounded px-1", hitPill(lvl.touch_pct))}>{lvl.touch_pct}% hit</span> · ~{lvl.median_days}d
                 </span>

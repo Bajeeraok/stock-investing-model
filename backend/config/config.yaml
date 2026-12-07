@@ -751,7 +751,7 @@ alpha:
   # `python scripts/build_cohort_expectancy.py`; with no artifact nothing changes.
   prefer_index:
     enabled: true
-    artifact_path: data/alpha/cohort_expectancy.json
+    artifact_path: artifacts/cohort_expectancy.json   # data/ is not deployed (.dockerignore); rebuild: scripts/build_cohort_expectancy.py --out artifacts/cohort_expectancy.json
     min_n: 30                # cohort needs this many tracked outcomes before it can override
 forward_tracking:
   max_pairs_per_horizon: 60              # snapshot-step pairs per horizon (raise if cohort is large)

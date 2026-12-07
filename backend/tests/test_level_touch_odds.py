@@ -93,3 +93,17 @@ def test_short_history_gives_no_outcomes():
 
     c, h, l = _ohlc(100)
     assert touch_outcomes(c, h, l, 5, 63, 5, 10) == {}
+
+
+def test_short_window_odds_are_calibrated_to_live_record():
+    from signals.level_touch_odds import calibrate_touch_pct
+
+    assert calibrate_touch_pct(50.4, 20) == 76.3
+    assert 31.4 < calibrate_touch_pct(20.0, 20) < 61.4
+    assert calibrate_touch_pct(50.0, 63) is None
+    c, l = _series()
+    df = pd.DataFrame({"Close": c, "Low": l})
+    payload = {"short": {"entry_zone": {"levels": [{"price": c[-1] * 0.95}]}}}
+    attach_level_touch_odds(payload, df, float(c[-1]))
+    lvl = payload["short"]["entry_zone"]["levels"][0]
+    assert lvl["touch_pct"] == round(calibrate_touch_pct(lvl["touch_pct_raw"], 20))
