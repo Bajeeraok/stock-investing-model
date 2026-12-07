@@ -6,6 +6,7 @@ import { InvestorRulesPanel } from "./dashboard/InvestorRulesPanel";
 import { ResearchPanel } from "./dashboard/ResearchPanel";
 import ClubPastePanel from "./dashboard/ClubPastePanel";
 import { BestSetupsPanel, BestSetupsTodayCard, bestSetupEdges, useBestSetups } from "./dashboard/BestSetupsPanel";
+import { PromisingPicksPanel } from "./dashboard/PromisingPicksPanel";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, BarChart3, Bell, Calendar, ClipboardCheck, Database, RefreshCw, Save, Search, TrendingUp, Wallet, Target, FileText, Sparkles, HelpCircle, Globe, PieChart, Activity, Shield, FlaskConical, Mail, Terminal } from "lucide-react";
@@ -1385,6 +1386,9 @@ export function Dashboard({ data, onRefresh, loading, isRefreshing = false, stal
                   )}
                   <ToggleSection id="opps-best" title="Best setups" icon={<Target />} defaultOpen>
                     <BestSetupsPanel onTickerClick={openTickerDetail} data={bestSetups.data} err={bestSetups.err} />
+                  </ToggleSection>
+                  <ToggleSection id="opps-promising" title="Promising picks (research)" icon={<Target />} defaultOpen={false}>
+                    <PromisingPicksPanel onTickerClick={openTickerDetail} />
                   </ToggleSection>
                   {oppBundleEnabled ? (
                     <ToggleSection id="opps-daily" title="Daily Opportunities" icon={<Sparkles />} badge={mergedOpportunities.length} defaultOpen>

@@ -417,6 +417,19 @@ PROMOTION_MIN_N = 30
 DEFAULT_COST_BPS = 10.0  # round trip, per trade
 
 
+PROMISING_MIN_T = 2.0
+
+
+def evidence_tier(t_stat: float | None, mean_net: float | None) -> str:
+    """proven (t >= 3, may change calls once the full promotion_check passes) · promising
+    (2 <= t < 3 and positive after costs: shown labeled, tracked live, never changes calls) · fail."""
+    if t_stat is None or mean_net is None or mean_net <= 0:
+        return "fail"
+    if t_stat >= PROMOTION_MIN_T:
+        return "proven"
+    return "promising" if t_stat >= PROMISING_MIN_T else "fail"
+
+
 def newey_west_t_stat(returns: list[float] | np.ndarray, lags: int = 0) -> float | None:
     """t-stat of the mean with Newey–West (HAC) standard error; ``lags`` ≈ holding period − 1 for overlapping returns."""
     x = np.asarray(returns, dtype=float)

@@ -260,6 +260,14 @@ def _archive_path(name: str):
     return _archive_dir() / name
 
 
+@router.get("/research/promising-picks")
+def promising_picks() -> dict:
+    """Promising-tier research picks and their live record vs SPY. Display only."""
+    from signals.promising_picks import cached_payload
+
+    return cached_payload()
+
+
 @router.get("/research/archive")
 def archive_list(x_archive_secret: str | None = Header(None)) -> dict:
     _archive_auth(x_archive_secret)

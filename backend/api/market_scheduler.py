@@ -187,6 +187,15 @@ def _run_agent_brief_job() -> None:
         logger.exception("[market-scheduler] agent brief failed")
 
 
+def _run_promising_picks_job() -> None:
+    try:
+        from signals.promising_picks import run_monthly
+
+        logger.info("[market-scheduler] promising picks: %s", run_monthly())
+    except Exception:
+        logger.exception("[market-scheduler] promising picks failed")
+
+
 def _run_quote_tick_job() -> None:
     try:
         from alerts.market_hours import is_us_market_hours
@@ -318,6 +327,18 @@ def start() -> None:
         hour=9,
         day_of_week="mon-fri",
         id="agent_brief",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=3600,
+    )
+    _scheduler.add_job(
+        _run_promising_picks_job,
+        "cron",
+        minute=40,
+        hour=16,
+        day_of_week="mon-fri",
+        id="promising_picks",
         replace_existing=True,
         max_instances=1,
         coalesce=True,

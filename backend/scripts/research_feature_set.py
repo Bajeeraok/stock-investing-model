@@ -38,7 +38,13 @@ PARAMS = dict(n_estimators=400, learning_rate=0.03, num_leaves=31, min_child_sam
               subsample_freq=1, colsample_bytree=0.5, reg_lambda=5.0, n_jobs=8, verbose=-1)
 
 
+STATIC_MEMBERS: set[str] | None = None
+BENCH = "SPY"
+
+
 def membership(index: pd.DatetimeIndex, cols: pd.Index) -> pd.DataFrame:
+    if STATIC_MEMBERS is not None:
+        return pd.DataFrame({c: c in STATIC_MEMBERS for c in cols}, index=index)
     m = pd.read_csv(MEMBERSHIP)
     out = pd.DataFrame(False, index=index, columns=cols)
     for r in m.itertuples():
@@ -208,7 +214,7 @@ def build_panel(path: str, cache: Path) -> pd.DataFrame:
     for name, ser in market_features(C, M).items():
         cols[name] = np.broadcast_to(ser.loc[R].to_numpy(np.float32)[:, None], MR.shape)[rows]
     fwd = (C.shift(-H) / C - 1).loc[R]
-    spy_fwd = fwd["SPY"].to_numpy()
+    spy_fwd = fwd[BENCH].to_numpy()
     p = pd.DataFrame(cols)
     p.insert(0, "date", R[rows[0]])
     p.insert(1, "ticker", C.columns[rows[1]])
@@ -307,6 +313,8 @@ def summarize(r: pd.DataFrame, n_trials: int) -> dict:
         "deflated_sharpe": pc["deflated_sharpe"].get("dsr"),
         "passes_bar": pc["passes"],
         "fails": pc["fails"],
+        "top_vs_universe_avg_month_pct": round(100 * float((r["net"] - r["all"]).mean()), 3),
+        "top_vs_universe_t": round(newey_west_t_stat((r["net"] - r["all"]).to_numpy(), lags=0) or 0, 2),
         "by_period": {k: round(100 * float(g["excess_net"].mean()), 3) for k, g in
                       r.groupby(np.where(r.index < pd.Timestamp("2016-01-01"), "2008_2015",
                                          np.where(r.index < pd.Timestamp("2021-01-01"), "2016_2020", "2021_on")))},
@@ -318,7 +326,14 @@ def main() -> None:
     ap.add_argument("ohlcv")
     ap.add_argument("--n-trials", type=int, default=4, help="every model variant tried so far; drives the deflation")
     ap.add_argument("--cache", default="/home/ubuntu/model_exp/fs")
+    ap.add_argument("--members", help="JSON of today's members {group: [tickers]} instead of PIT S&P 500 (survivor-biased)")
+    ap.add_argument("--bench", default="SPY")
+    ap.add_argument("--out", default="feature_set_research.json")
     a = ap.parse_args()
+    global STATIC_MEMBERS, BENCH
+    BENCH = a.bench
+    if a.members:
+        STATIC_MEMBERS = {t for v in json.loads(Path(a.members).read_text()).values() for t in v}
     cache = Path(a.cache)
     p = build_panel(a.ohlcv, cache)
     feats = [c for c in p.columns if c not in ("date", "ticker", "fwd", "spy_fwd", "y")]
@@ -344,7 +359,7 @@ def main() -> None:
         "t": round(newey_west_t_stat(diff.to_numpy(), lags=0) or 0, 2),
         "ic_diff_t": round(newey_west_t_stat((runs["full"]["ic"] - runs["baseline"]["ic"]).to_numpy(), lags=0) or 0, 2),
     }
-    out = get_data_root() / "research" / "feature_set_research.json"
+    out = get_data_root() / "research" / a.out
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(res, indent=1, default=str))
     print(json.dumps({k: v for k, v in res.items() if k != "top_inputs"}, indent=1, default=str))

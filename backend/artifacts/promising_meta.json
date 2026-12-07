@@ -1,0 +1,48 @@
+{
+ "tier": "promising",
+ "trained_through": "2026-10-05",
+ "rows": 114663,
+ "features": [
+  "ret_5",
+  "ret_21",
+  "ret_63",
+  "rsi_14",
+  "dist_ma_50",
+  "dist_ma_200",
+  "ma_50_200",
+  "vol_21",
+  "vratio_5_21",
+  "macd_12_26_hist",
+  "dist_hi_252",
+  "dist_lo_252",
+  "bb_20_pctb",
+  "atr_14",
+  "mkt_ret_21",
+  "mkt_ret_63",
+  "mkt_above_ma200",
+  "mkt_vol_21",
+  "mkt_dd_252",
+  "rs_21",
+  "rs_63"
+ ],
+ "backtest": {
+  "months": 225,
+  "cagr_net_pct": 17.04,
+  "spy_cagr_pct": 11.68,
+  "avg_month_excess_net_pct": 0.486,
+  "beat_spy_months_pct": 52.4,
+  "worst_drawdown_pct": -47.7,
+  "spy_worst_drawdown_pct": -45.5,
+  "avg_turnover_pct": 84.5,
+  "excess_t": 2.157,
+  "deflated_sharpe": 0.895,
+  "by_period": {
+   "2008_2015": 0.74,
+   "2016_2020": 0.576,
+   "2021_on": 0.054
+  },
+  "period": "2008\u20132026",
+  "cost_bps_round_trip": 10,
+  "embargo_sessions": 26
+ }
+}
