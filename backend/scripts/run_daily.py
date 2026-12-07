@@ -1189,14 +1189,15 @@ def run_eod_snapshot_only(
         result["reason"] = "non_trading_day"
         return result
     try:
-        results = run_signals(config, tickers=tickers)
         if tickers is not None:
+            results = run_signals(config, tickers=tickers)
             result["universe"] = "custom"
             result["universe_count"] = len(tickers)
         else:
-            from config_loader import get_eod_signal_universe
+            from config_loader import get_nightly_eod_universe
 
-            uni = get_eod_signal_universe(config)
+            uni = get_nightly_eod_universe(config)
+            results = run_signals(config, tickers=uni)
             result["universe"] = "eod"
             result["universe_count"] = len(uni)
         result["tickers_count"] = len([r for r in results if not r.get("error")])

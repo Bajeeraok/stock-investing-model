@@ -683,6 +683,11 @@ event_risk_strip:
 # Forward audit pilot: fixed 100-ticker cohort → SQLite at DATA_ROOT/signal_audit.db
 # Cohort list lives in config/signal_audit_cohort.yaml (separate from watchlist/portfolio).
 # Outcomes (Phase 2) read EOD from Redis first, then DATA_ROOT/eod/ — same as paper trades.
+# Nightly EOD run also scores every current S&P 500 member so the forward record grows ~4x
+# faster. Dashboard refresh and live quotes keep the smaller universe.
+coverage_expansion:
+  enabled: true
+  membership_file: data/universe/sp500_membership.csv
 signal_audit:
   enabled: true
   cohort_file: config/signal_audit_cohort.yaml

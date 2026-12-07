@@ -300,6 +300,40 @@ def get_eod_signal_universe(config: dict) -> list[str]:
     return merged
 
 
+def get_coverage_universe(config: dict) -> list[str]:
+    """Current S&P 500 members added to the nightly EOD run only (not dashboard refresh)."""
+    cov = config.get("coverage_expansion") or {}
+    if not cov.get("enabled"):
+        return []
+    path = Path(str(cov.get("membership_file") or "data/universe/sp500_membership.csv"))
+    if not path.is_absolute():
+        path = ROOT / path
+    try:
+        import csv
+
+        with open(path, encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+    except OSError:
+        return []
+    out: list[str] = []
+    seen: set[str] = set()
+    for r in rows:
+        if str(r.get("end_date") or "").strip():
+            continue
+        sym = str(r.get("ticker") or "").upper().strip().replace(".", "-")
+        if sym and sym not in seen and _is_tradable_symbol(sym):
+            out.append(sym)
+            seen.add(sym)
+    return sorted(out)
+
+
+def get_nightly_eod_universe(config: dict) -> list[str]:
+    """EOD universe plus coverage expansion — used only by the nightly snapshot job."""
+    merged = get_eod_signal_universe(config)
+    seen = set(merged)
+    return merged + [t for t in get_coverage_universe(config) if t not in seen]
+
+
 def get_signal_universe(config: dict) -> list[str]:
     """
     Tickers for daily EOD / run_daily (includes audit cohort when enabled).
