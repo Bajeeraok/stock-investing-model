@@ -38,8 +38,54 @@ def session_id(dt_et: datetime) -> str:
     return d.strftime("%Y-%m-%d")
 
 
+ALPACA_LATEST_BARS = "https://data.alpaca.markets/v2/stocks/bars/latest"
+
+
+def _alpaca_overnight_marks(tickers: list[str]) -> dict[str, dict[str, Any]]:
+    """Latest bars from Alpaca's free `overnight` feed (derived from Blue Ocean ATS, trades 15 min delayed).
+    Needs ALPACA_API_KEY / ALPACA_SECRET_KEY; returns {} when unset or on any error."""
+    import os
+
+    key, secret = os.getenv("ALPACA_API_KEY", "").strip(), os.getenv("ALPACA_SECRET_KEY", "").strip()
+    if not key or not secret or not tickers:
+        return {}
+    import requests
+    from zoneinfo import ZoneInfo
+
+    sym = {t.upper().replace("-", "."): t.upper() for t in tickers}
+    names = list(sym)
+    bars: dict[str, Any] = {}
+    try:
+        for i in range(0, len(names), 100):
+            r = requests.get(ALPACA_LATEST_BARS, timeout=20,
+                             headers={"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret},
+                             params={"symbols": ",".join(names[i:i + 100]), "feed": "overnight"})
+            if r.status_code >= 300:
+                logger.warning("[overnight] Alpaca %s: %s", r.status_code, r.text[:200])
+                return {}
+            bars.update((r.json() or {}).get("bars") or {})
+    except Exception as exc:
+        logger.warning("[overnight] Alpaca request failed: %s", exc)
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    now = _et_now()
+    for s, b in bars.items():
+        try:
+            ts = datetime.fromisoformat(str(b["t"]).replace("Z", "+00:00")).astimezone(ZoneInfo("America/New_York"))
+            if not in_overnight_window(ts) or now - ts > timedelta(hours=1) or not b.get("c"):
+                continue
+            out[sym.get(s, s)] = {"price": round(float(b["c"]), 4), "at_et": ts.isoformat()}
+        except Exception:
+            continue
+    return out
+
+
 def _overnight_marks(tickers: list[str]) -> dict[str, dict[str, Any]]:
-    """ticker -> {price, at_et} from the last 5-minute bar stamped inside the overnight window."""
+    """ticker -> {price, at_et}: Alpaca overnight feed when keyed, else the last yfinance 5-minute bar
+    stamped inside the overnight window."""
+    marks = _alpaca_overnight_marks(tickers)
+    if marks:
+        return marks
     try:
         import yfinance as yf
     except ImportError:

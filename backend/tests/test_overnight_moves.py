@@ -33,3 +33,40 @@ def test_items_flag_five_percent():
     by = {i["ticker"]: i for i in items}
     assert by["MU"]["heads_up"] and by["MU"]["change_pct"] == 5.5
     assert not by["AMZN"]["heads_up"] and "ZZZ" not in by
+
+
+def test_alpaca_overnight_marks_maps_symbols(monkeypatch):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    import requests
+    from signals import overnight_moves as om
+
+    now = datetime(2026, 12, 7, 22, 0, tzinfo=ZoneInfo("America/New_York"))
+    monkeypatch.setattr(om, "_et_now", lambda: now)
+    monkeypatch.setenv("ALPACA_API_KEY", "k")
+    monkeypatch.setenv("ALPACA_SECRET_KEY", "s")
+    seen = {}
+
+    class R:
+        status_code = 200
+
+        def json(self):
+            return {"bars": {"BRK.B": {"t": "2026-12-08T02:45:00Z", "c": 500.5},
+                             "AAPL": {"t": "2026-12-07T20:55:00Z", "c": 300.0}}}
+
+    def fake_get(url, **kw):
+        seen.update(kw["params"])
+        return R()
+
+    monkeypatch.setattr(requests, "get", fake_get)
+    marks = om._alpaca_overnight_marks(["BRK-B", "AAPL"])
+    assert seen["feed"] == "overnight" and "BRK.B" in seen["symbols"]
+    assert marks == {"BRK-B": {"price": 500.5, "at_et": "2026-12-07T21:45:00-05:00"}}
+
+
+def test_alpaca_overnight_marks_needs_keys(monkeypatch):
+    from signals import overnight_moves as om
+
+    monkeypatch.delenv("ALPACA_API_KEY", raising=False)
+    assert om._alpaca_overnight_marks(["AAPL"]) == {}
