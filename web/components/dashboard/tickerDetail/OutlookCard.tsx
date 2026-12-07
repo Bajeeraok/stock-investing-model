@@ -139,15 +139,11 @@ export function OutlookCard({ ticker, modelHorizons }: { ticker: string; modelHo
                   pct={h.up_pct}
                   marker={50}
                   markerLabel="50% = coin flip"
-                  tone={h.lean === "Leans up" ? "emerald" : h.lean === "Leans down" ? "rose" : "slate"}
+                  tone="slate"
                 />
                 <span className="w-10 shrink-0 text-right font-mono text-[12px] text-slate-200" title={`${h.up_pct}% chance higher`}>{h.up_pct}%</span>
               </div>
               <div className="mt-0.5 pl-[4.5rem] flex flex-wrap gap-x-3 text-[12px] tabular-nums text-slate-400">
-                <span className={clsx("font-semibold",
-                  h.lean === "Leans up" ? "text-emerald-300" : h.lean === "Leans down" ? "text-rose-300" : "text-slate-300")}>
-                  {h.lean}
-                </span>
                 <span>Typical <span className="text-slate-200">{usd(h.target)}</span> ({h.median_pct >= 0 ? "+" : ""}{h.median_pct}%)</span>
                 <span>Range {usd(h.range_low)}–{usd(h.range_high)}</span>
                 <span>Bad <span className="text-rose-300/90">{usd(h.bad_case)}</span></span>
@@ -170,6 +166,7 @@ export function OutlookCard({ ticker, modelHorizons }: { ticker: string; modelHo
         Uses the stock&apos;s own swings with a market-average drift, since one stock&apos;s past run doesn&apos;t reliably repeat.
         Likely range = middle 50% of outcomes; bad case = worst 10%.
         Prices only: earnings, valuation, news and the ML model don&apos;t move these numbers. The ML line under a period is a separate model, shown for comparison.
+        Tested on 128 tickers since 2010: the ranges and bad cases held, but the % higher didn&apos;t beat the plain average, so read it as how often this stock usually rises, not a lean.
       </details>
     </section>
   );
