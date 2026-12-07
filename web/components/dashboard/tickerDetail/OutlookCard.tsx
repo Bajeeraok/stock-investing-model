@@ -98,7 +98,7 @@ export function OutlookCard({ ticker, modelHorizons }: { ticker: string; modelHo
     <section className="rounded-xl border border-slate-700 bg-slate-800/50 px-4 py-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-semibold text-slate-100">Outlook by period</span>
-        <span className="text-[12px] text-slate-500">Display only · from this ticker&apos;s past · not a buy signal</span>
+        <span className="text-[12px] text-slate-500">Display only · from this ticker&apos;s own price history · not a buy signal</span>
       </div>
       {d.reason && <p className="mt-1 text-[13px] text-slate-300">{d.reason}</p>}
       {d.price != null && <FanChart price={d.price} horizons={d.horizons} />}
@@ -153,8 +153,12 @@ export function OutlookCard({ ticker, modelHorizons }: { ticker: string; modelHo
                 <span>Bad <span className="text-rose-300/90">{usd(h.bad_case)}</span></span>
                 {h.thin && <span className="text-amber-400/80">Low confidence</span>}
               </div>
+              <p className="pl-[4.5rem] text-[11.5px] text-slate-500">
+                From {h.independent_n} separate past {h.label} stretches
+                {h.basis === "similar setups" ? " that started from a setup like today" : " (all days; too few started like today)"}
+              </p>
               {m && (
-                <p className="pl-[4.5rem] text-[11.5px] text-slate-500">Model: {Math.round(m.ml_prob!)}% chance of +{m.ml_target_gain_pct}% (unproven)</p>
+                <p className="pl-[4.5rem] text-[11.5px] text-slate-500">ML model (separate, not in the chart): {Math.round(m.ml_prob!)}% chance of +{m.ml_target_gain_pct}% (unproven)</p>
               )}
             </li>
           );
@@ -165,6 +169,7 @@ export function OutlookCard({ ticker, modelHorizons }: { ticker: string; modelHo
         From {d.history_years} years of this ticker&apos;s prices{d.setup ? `; short periods use past days like today (${d.setup}) when there are enough` : ""}.
         Uses the stock&apos;s own swings with a market-average drift, since one stock&apos;s past run doesn&apos;t reliably repeat.
         Likely range = middle 50% of outcomes; bad case = worst 10%.
+        Prices only: earnings, valuation, news and the ML model don&apos;t move these numbers. The ML line under a period is a separate model, shown for comparison.
       </details>
     </section>
   );
