@@ -1,4 +1,4 @@
-"""Transactional email via Resend (RESEND_API_KEY) or SMTP such as a Gmail App Password (SMTP_USER + SMTP_PASSWORD).
+"""Transactional email via Resend (RESEND_API_KEY) or SMTP such as a Gmail App Password (SMTP_USER or SMTP_USERNAME, SMTP_PASSWORD, optional SMTP_HOST/PORT).
 
 Without either, sign-in links go to the server log.
 """
@@ -23,11 +23,11 @@ def configured() -> bool:
 
 
 def _send_smtp(to: str, subject: str, text: str) -> bool:
-    user = os.getenv("SMTP_USER", "").strip()
+    user = (os.getenv("SMTP_USER") or os.getenv("SMTP_USERNAME") or "").strip()
     password = os.getenv("SMTP_PASSWORD", "").strip()
     if not user or not password:
         return False
-    sender = os.getenv("AUTH_FROM_EMAIL", "").strip() or f"Thrive Alpha <{user}>"
+    sender = (os.getenv("AUTH_FROM_EMAIL") or os.getenv("SMTP_FROM") or "").strip() or f"Thrive Alpha <{user}>"
     msg = MIMEText(text, "plain")
     msg["Subject"], msg["From"], msg["To"] = subject, sender, to
     try:

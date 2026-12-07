@@ -71,7 +71,8 @@ def test_smtp_fallback(monkeypatch):
             sent["to"] = to
 
     monkeypatch.delenv("RESEND_API_KEY", raising=False)
-    monkeypatch.setenv("SMTP_USER", "me@gmail.com")
+    monkeypatch.delenv("SMTP_USER", raising=False)
+    monkeypatch.setenv("SMTP_USERNAME", "me@gmail.com")
     monkeypatch.setenv("SMTP_PASSWORD", "x")
     monkeypatch.setattr(m.smtplib, "SMTP", FakeSMTP)
     assert m.send_email("a@b.co", "s", "t")
