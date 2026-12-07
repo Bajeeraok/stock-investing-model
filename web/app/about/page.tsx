@@ -7,14 +7,22 @@ const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://thrivealpha.com";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
-  title: "Thrive Alpha | When to buy, how much, and when to step aside",
+  title: "Thrive Alpha | Avoid the big losers, and know when SPY is the better buy",
   description:
-    "Decision support for US retail investors: entry bands, stops, position sizing and odds, with a scorecard of how the calls turned out.",
+    "Decision support for US retail investors: a downtrend check that blocks new buys, every call scored against simply owning SPY, and honest ranges and bad cases.",
   alternates: { canonical: "/about" },
   robots: PUBLISHED ? { index: true, follow: true } : { index: false, follow: false },
 };
 
 const FEATURES = [
+  {
+    title: "A downtrend check before every buy",
+    body: "Each stock's own trend must be healthy before a new buy is allowed. In our replays, this check cut the big losers.",
+  },
+  {
+    title: "Scored against owning SPY",
+    body: "Every call is tracked against simply buying SPY over the same days. If the index did better, you see it.",
+  },
   {
     title: "A clear call, with the reason",
     body: "Buy, add, hold, reduce, sell or avoid for each stock, plus the one check that is holding it back.",
@@ -33,7 +41,7 @@ const FEATURES = [
   },
   {
     title: "Outlook by period",
-    body: "One week to one year: the chance of being higher, a likely range and a bad case, drawn as a chart.",
+    body: "One week to one year: a likely range and a bad case from the stock's own history. Tested since 2010, both held up.",
   },
   {
     title: "Said vs happened",
@@ -51,7 +59,7 @@ const POWER = [
 ];
 
 const PRINCIPLES = [
-  "Keep losses small and let the rarer big winners run.",
+  "Avoiding big losses matters more than chasing the next big winner.",
   "Odds are checked against real outcomes; unproven numbers are labeled unproven.",
   "New rules must clear a strict statistical bar, after trading costs, before they can change a call.",
   "No recommendation is hidden when it turns out wrong.",
@@ -75,11 +83,12 @@ export default function About() {
         <section className="py-16 sm:py-24">
           <p className="text-sm font-semibold uppercase tracking-wide text-emerald-400">For US retail investors</p>
           <h1 className="mt-3 max-w-3xl text-4xl font-extrabold leading-tight sm:text-5xl">
-            Know when to buy, how much, and when to step aside.
+            Avoid the big losers. Know when SPY is the better buy.
           </h1>
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-slate-400">
-            Most stock sites tell you what to buy. Thrive Alpha adds the parts that decide whether you make money: entry
-            prices, stops, position size and honest odds, all checked against what actually happened.
+            Most stock sites promise winners. Our own tests found that picking large-cap winners is rarely reliable, so
+            Thrive Alpha focuses on what held up: keeping you out of stocks in a downtrend, scoring every call against
+            simply owning SPY, and showing a realistic bad case before you buy.
           </p>
           <div className="mt-8 flex flex-wrap gap-3 text-sm">
             <Link href="/" className="rounded-lg bg-emerald-500 px-4 py-2 font-semibold text-slate-950 hover:bg-emerald-400">
