@@ -308,6 +308,8 @@ def get_coverage_universe(config: dict) -> list[str]:
     path = Path(str(cov.get("membership_file") or "data/universe/sp500_membership.csv"))
     if not path.is_absolute():
         path = ROOT / path
+    if not path.is_file():  # a DATA_ROOT volume at /app/data hides it; Dockerfile keeps a copy in /app/seed
+        path = ROOT / "seed" / "universe" / path.name
     try:
         import csv
 
