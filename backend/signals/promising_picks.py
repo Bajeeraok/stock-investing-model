@@ -119,6 +119,7 @@ def build_picks(raw: pd.DataFrame | None = None) -> dict[str, Any] | None:
         "universe_n": int(len(pred)),
         "picks": [{"ticker": t, "close": round(float(C.loc[asof, t]), 2), "rank": i + 1} for i, t in enumerate(top.index)],
         "spy_close": round(float(C.loc[asof, "SPY"]), 2),
+        "trend_ok": bool(f["mkt_above_ma200"].loc[asof, "SPY"] > 0.5),
     }
 
 
@@ -172,12 +173,15 @@ def score(snaps: list[dict[str, Any]], closes: pd.DataFrame) -> list[dict[str, A
             rets.append(float(last) / float(p["close"]) - 1)
         spy = float(win["SPY"].dropna().iloc[-1]) / float(s["spy_close"]) - 1
         avg = float(np.mean(rets)) if rets else None
+        in_mkt = bool(s.get("trend_ok", True))
         rows.append({
             "as_of": s["as_of"], "n": len(s["picks"]), "priced": len(rets), "sessions": int(len(win) - 1),
             "status": "complete" if end is not None else "open",
             "return_pct": round(100 * avg, 2) if avg is not None else None,
             "spy_pct": round(100 * spy, 2),
             "excess_pct": round(100 * (avg - spy), 2) if avg is not None else None,
+            "trend_ok": in_mkt,
+            "gated_return_pct": (round(100 * avg, 2) if in_mkt else 0.0) if avg is not None else None,
         })
     return rows
 
@@ -217,6 +221,8 @@ def payload() -> dict[str, Any]:
             "beat_spy_months": int(sum(1 for x in ex if x > 0)),
             "cum_return_pct": round(100 * (float(np.prod([1 + r["return_pct"] / 100 for r in done])) - 1), 2),
             "cum_spy_pct": round(100 * (float(np.prod([1 + r["spy_pct"] / 100 for r in done])) - 1), 2),
+            "cum_gated_pct": round(100 * (float(np.prod([1 + r["gated_return_pct"] / 100 for r in done])) - 1), 2),
+            "gated_cash_months": int(sum(1 for r in done if not r.get("trend_ok", True))),
         }
     return {
         "tier": meta.get("tier", "promising"),
@@ -224,5 +230,6 @@ def payload() -> dict[str, Any]:
         "latest": snaps[-1] if snaps else None,
         "record": record,
         "live": live,
-        "note": "Display only. Research picks from a model that hasn't cleared the t >= 3 bar; they don't change any call.",
+        "note": "Display only. Research picks from a model that hasn't cleared the t >= 3 bar; they don't change any call. "
+                "The gated line holds cash for any month that starts with SPY below its 200-day average.",
     }

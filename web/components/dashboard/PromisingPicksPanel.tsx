@@ -5,13 +5,13 @@ import { useEffect, useState } from "react";
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 
 type Pick = { ticker: string; close: number; rank: number };
-type Row = { as_of: string; status: string; sessions: number; return_pct?: number | null; spy_pct?: number; excess_pct?: number | null };
+type Row = { as_of: string; status: string; sessions: number; return_pct?: number | null; spy_pct?: number; excess_pct?: number | null; trend_ok?: boolean; gated_return_pct?: number | null };
 type Resp = {
   tier: string;
   backtest: { excess_t: number; beat_spy_months_pct: number; months: number; by_period?: Record<string, number> } | null;
-  latest: { as_of: string; universe_n: number; picks: Pick[] } | null;
+  latest: { as_of: string; universe_n: number; picks: Pick[]; trend_ok?: boolean } | null;
   record: Row[];
-  live: { months: number; avg_excess_pct: number; beat_spy_months: number; cum_return_pct: number; cum_spy_pct: number } | null;
+  live: { months: number; avg_excess_pct: number; beat_spy_months: number; cum_return_pct: number; cum_spy_pct: number; cum_gated_pct?: number; gated_cash_months?: number } | null;
 };
 
 const sgn = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
@@ -42,7 +42,7 @@ export function PromisingPicksPanel({ onTickerClick }: { onTickerClick?: (t: str
         with most of the edge before 2021. This live record decides whether it ever becomes a signal.
       </p>
       {d.live ? (
-        <div className="grid grid-cols-3 gap-2 tabular-nums">
+        <div className="grid grid-cols-2 gap-2 tabular-nums sm:grid-cols-4">
           <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-2">
             <p className="text-[11px] text-slate-500">Live months</p>
             <p className="font-semibold text-slate-100">{d.live.months}</p>
@@ -55,6 +55,13 @@ export function PromisingPicksPanel({ onTickerClick }: { onTickerClick?: (t: str
             <p className="text-[11px] text-slate-500">Total vs SPY</p>
             <p className="font-semibold text-slate-100">{sgn(d.live.cum_return_pct)} vs {sgn(d.live.cum_spy_pct)}</p>
           </div>
+          <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-2" title="Same picks, but cash for any month that starts with SPY below its 200-day average">
+            <p className="text-[11px] text-slate-500">With trend gate</p>
+            <p className="font-semibold text-slate-100">
+              {d.live.cum_gated_pct != null ? sgn(d.live.cum_gated_pct) : "—"}
+              {d.live.gated_cash_months ? <span className="text-[11px] font-normal text-slate-500"> · {d.live.gated_cash_months} in cash</span> : null}
+            </p>
+          </div>
         </div>
       ) : (
         <p className="text-slate-500">No finished month yet. Each list is scored when the next one is picked, about every 21 trading days.</p>
@@ -66,6 +73,7 @@ export function PromisingPicksPanel({ onTickerClick }: { onTickerClick?: (t: str
             {open && open.return_pct != null && open.spy_pct != null && (
               <span className="tabular-nums"> · so far {sgn(open.return_pct)} vs SPY {sgn(open.spy_pct)}</span>
             )}
+            {d.latest.trend_ok === false && <span> · trend gate: SPY below its 200-day average, so the gated line is in cash this month</span>}
           </p>
           <div className="flex flex-wrap gap-1.5">
             {d.latest.picks.map((p) => (

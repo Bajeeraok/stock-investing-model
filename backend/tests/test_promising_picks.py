@@ -18,8 +18,10 @@ def test_score_holds_each_list_until_the_next():
                            "SPY": [100, 101, 102, 103, 104, 105]}, index=idx, dtype=float)
     snaps = [
         {"as_of": str(idx[0].date()), "picks": [{"ticker": "AAA", "close": 10.0}], "spy_close": 100.0},
-        {"as_of": str(idx[2].date()), "picks": [{"ticker": "BBB", "close": 20.0}], "spy_close": 102.0},
+        {"as_of": str(idx[2].date()), "picks": [{"ticker": "BBB", "close": 20.0}], "spy_close": 102.0, "trend_ok": False},
     ]
     a, b = score(snaps, closes)
     assert a["status"] == "complete" and a["return_pct"] == 20.0 and a["spy_pct"] == 2.0 and a["excess_pct"] == 18.0
     assert b["status"] == "open" and b["return_pct"] == 10.0 and b["sessions"] == 3
+    assert a["trend_ok"] and a["gated_return_pct"] == 20.0
+    assert not b["trend_ok"] and b["gated_return_pct"] == 0.0
