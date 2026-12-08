@@ -21,7 +21,6 @@ logger = logging.getLogger(__name__)
 BACKEND = Path(__file__).resolve().parents[1]
 MODEL_PATH = BACKEND / "artifacts" / "promising_model.txt"
 META_PATH = BACKEND / "artifacts" / "promising_meta.json"
-MEMBERSHIP = BACKEND / "data" / "universe" / "sp500_membership.csv"
 HOLD_SESSIONS = 21
 TOP_FRAC = 0.10
 FEATURES = [
@@ -38,7 +37,9 @@ def _dir() -> Path:
 
 
 def current_members() -> list[str]:
-    m = pd.read_csv(MEMBERSHIP)
+    from signals.alpha.universe import membership_csv_path
+
+    m = pd.read_csv(membership_csv_path())  # /app/data is hidden by the DATA_ROOT volume in prod
     return sorted(m.loc[m["end_date"].isna() | (m["end_date"].astype(str).str.strip() == ""), "ticker"].astype(str))
 
 
