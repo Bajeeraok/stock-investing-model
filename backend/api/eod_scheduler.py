@@ -152,6 +152,19 @@ def _run_eod_job() -> None:
             ).start()
         except Exception:
             logger.exception("[eod-scheduler] estimates snapshot failed to start")
+        # Fallback for the 4:40 PM market-scheduler job; run_monthly skips until 21 sessions pass.
+        try:
+            import threading
+
+            from signals.promising_picks import run_monthly as _promising
+
+            threading.Thread(
+                target=lambda: logger.info("[eod-scheduler] promising picks %s", _promising()),
+                daemon=True,
+                name="promising-picks",
+            ).start()
+        except Exception:
+            logger.exception("[eod-scheduler] promising picks failed to start")
         try:
             import threading
             from signals.sp500_scan import run_scan as _sp500_scan
