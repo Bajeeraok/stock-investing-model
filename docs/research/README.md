@@ -28,6 +28,7 @@ Revisit — what would make us look again (e.g. 30+ days of live tracking).
 | Date | Finding | Status |
 |---|---|---|
 | 2026-12-18 | [20-day record review and 1-month odds remap](findings/2026-12-18-20d-review-and-odds-remap.md) | No bug; remap not shipped |
+| 2026-12-18 | [Momentum and ML gates vs SPY, 2002-2026](findings/2026-12-18-momentum-ml-gate-history.md) | Both fail bar; no change |
 | 2026-12-07 | [Mid/small caps (S&P 400 + 600) feature set](findings/2026-12-07-midsmall-feature-set.md) | Tested, not shipped |
 | 2026-12-07 | [699-input feature set; outlook and live odds calibration](findings/2026-12-07-feature-set-and-outlook-calibration.md) | Tested, not shipped |
 | 2026-11-30 | [Loss control: stops, earnings, market filters, sizing](findings/2026-11-30-loss-control.md) | Tested, not shipped |
