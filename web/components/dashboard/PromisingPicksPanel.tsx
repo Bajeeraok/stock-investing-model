@@ -5,12 +5,13 @@ import { useEffect, useState } from "react";
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 
 type Pick = { ticker: string; close: number; rank: number };
-type Row = { as_of: string; status: string; sessions: number; return_pct?: number | null; spy_pct?: number; excess_pct?: number | null; trend_ok?: boolean; gated_return_pct?: number | null };
+type Row = { as_of: string; status: string; sessions: number; through?: string; return_pct?: number | null; spy_pct?: number; excess_pct?: number | null; trend_ok?: boolean; gated_return_pct?: number | null };
 type Resp = {
   tier: string;
   backtest: { excess_t: number; beat_spy_months_pct: number; months: number; by_period?: Record<string, number> } | null;
   latest: { as_of: string; universe_n: number; picks: Pick[]; trend_ok?: boolean } | null;
   record: Row[];
+  next_list_in_sessions?: number | null;
   live: { months: number; avg_excess_pct: number; beat_spy_months: number; cum_return_pct: number; cum_spy_pct: number; cum_gated_pct?: number; gated_cash_months?: number } | null;
 };
 
@@ -71,7 +72,13 @@ export function PromisingPicksPanel({ onTickerClick }: { onTickerClick?: (t: str
           <p className="mb-1.5 text-slate-400">
             Current list from {d.latest.as_of} ({d.latest.picks.length} of {d.latest.universe_n})
             {open && open.return_pct != null && open.spy_pct != null && (
-              <span className="tabular-nums"> · so far {sgn(open.return_pct)} vs SPY {sgn(open.spy_pct)}</span>
+              <span className="tabular-nums">
+                {" "}· so far {sgn(open.return_pct)} vs SPY {sgn(open.spy_pct)}
+                {open.through ? ` (prices through ${open.through})` : ""}
+              </span>
+            )}
+            {d.next_list_in_sessions != null && (
+              <span> · new list {d.next_list_in_sessions > 0 ? `in about ${d.next_list_in_sessions} trading days` : "after the next close"}</span>
             )}
             {d.latest.trend_ok === false && <span> · trend gate: SPY below its 200-day average, so the gated line is in cash this month</span>}
           </p>

@@ -177,6 +177,7 @@ def score(snaps: list[dict[str, Any]], closes: pd.DataFrame) -> list[dict[str, A
         in_mkt = bool(s.get("trend_ok", True))
         rows.append({
             "as_of": s["as_of"], "n": len(s["picks"]), "priced": len(rets), "sessions": int(len(win) - 1),
+            "through": win.index[-1].date().isoformat(),
             "status": "complete" if end is not None else "open",
             "return_pct": round(100 * avg, 2) if avg is not None else None,
             "spy_pct": round(100 * spy, 2),
@@ -231,6 +232,7 @@ def payload() -> dict[str, Any]:
         "latest": snaps[-1] if snaps else None,
         "record": record,
         "live": live,
+        "next_list_in_sessions": max(0, HOLD_SESSIONS - int(record[-1].get("sessions") or 0)) if record else None,
         "note": "Display only. Research picks from a model that hasn't cleared the t >= 3 bar; they don't change any call. "
                 "The gated line holds cash for any month that starts with SPY below its 200-day average.",
     }
