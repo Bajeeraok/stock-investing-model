@@ -47,3 +47,16 @@ def test_overnight_dashboard_ttl_until_next_warm():
         os.environ.pop("DASHBOARD_CACHE_TTL_SECONDS", None)
         ttl = _dashboard_ttl_seconds()
     assert ttl == 12 * 3600
+
+
+def test_start_registers_all_jobs():
+    """A bad cron field (e.g. 'sun-thu') made start() raise and silently disabled every market job."""
+    from api import market_scheduler as m
+
+    with patch.dict(os.environ, {"MARKET_SCHEDULER_ON": "1"}, clear=False):
+        m.start()
+    try:
+        ids = {j.id for j in m._scheduler.get_jobs()}
+        assert {"day_range_log_0920", "day_range_score", "market_pulse_0920", "promising_picks", "overnight_eve"} <= ids
+    finally:
+        m.shutdown()

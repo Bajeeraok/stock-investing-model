@@ -35,3 +35,27 @@ live uses Yahoo's delayed chain. Shipping it would change only the display-only 
 **Code.** `docs/research/scripts/day_range/options_range_backtest.py fetch|analyze` (cache `/home/ubuntu/dr_bt/polygon_opts`).
 
 **Revisit.** Compare with the live options-range log (since 2026-11-17) after 30+ sessions; extend to the full universe.
+
+## Live check (2026-12-21)
+
+Production day-range log via `GET /api/day-range/blend-review` (blend = shown `close_low/high`, ours = `blend.ours_low80/high80`,
+options = `opt_low80/high80`), scored against the official close. Bad weeks = weeks where ours held < 70%. Interval score as
+above; HAC t on daily mean gains (5 lags).
+
+| | Pre-open 09:20 | All slots | Backtest (test) |
+|---|---|---|---|
+| Rows / sessions | 75 / 10 | 310 / 11 | 2,168 / ~250 |
+| Coverage all: blend / ours / options | 80.0% / 78.7% / 81.3% | 81.3% / 81.0% / 81.0% | 80.0% / 79.7% / 77.9% |
+| Coverage bad weeks: blend / ours / options | 30.0% / 30.0% / 40.0% (10 rows) | 51.2% / 46.3% / 63.4% (41 rows) | 64.8% / 60.0% / 66.0% |
+| Coverage other weeks: blend / ours | 87.7% / 86.2% | 85.9% / 86.2% | — |
+| Average half-width: blend / ours / options | 3.74% / 4.06% / 3.89% | 2.20% / 2.37% / 2.30% | — / 2.55% / 2.81% |
+| Interval score gain, blend vs ours | +6.2% (HAC t 5.38) | +7.6% (HAC t 6.35) | +3.9% (t 4.25) |
+
+**Sample.** Only 2026-11-19 → 2026-12-04 (11 sessions). Logging stopped after 2026-12-04: commit 8c48f63 (2026-12-06) added a
+`day_of_week="sun-thu"` cron that APScheduler rejects, so `market_scheduler.start()` raised and no market job ran (day-range log,
+market pulse, pre-market, 4:40 PM picks). Fixed 2026-12-21 with a start-up test. The t values above rest on 11 sessions and are
+not reliable.
+
+**Verdict: keep.** Live matches the backtest's direction: coverage on target (81%), narrower than ours, a better interval
+score, and a few points more coverage in bad weeks. Nothing argues for revert. Display only; no BUY/HOLD/SELL change.
+Re-check after 30+ logged sessions (about late January).

@@ -421,7 +421,7 @@ def start() -> None:
         )
 
     # Overnight session marks (display + ≥5% heads-up only): Sun–Thu 21:00–23:30, Mon–Fri 00:00–03:30 ET
-    for jid, hours, dow in (("overnight_eve", "21-23", "sun-thu"), ("overnight_morn", "0-3", "mon-fri")):
+    for jid, hours, dow in (("overnight_eve", "21-23", "sun,mon,tue,wed,thu"), ("overnight_morn", "0-3", "mon-fri")):
         _scheduler.add_job(
             _run_overnight_job,
             "cron",
