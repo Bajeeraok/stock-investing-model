@@ -19,6 +19,15 @@ logger = logging.getLogger("api.eod_scheduler")
 _scheduler: BackgroundScheduler | None = None
 
 
+
+def _start_bg(target, name: str) -> None:
+    """Post-EOD daemon job; skipped under pytest so threads never outlive the interpreter (CI abort 134)."""
+    if "PYTEST_CURRENT_TEST" in os.environ:
+        return
+    import threading
+
+    threading.Thread(target=target, daemon=True, name=name).start()
+
 def _scheduler_disabled() -> bool:
     return (os.environ.get("EOD_SCHEDULER_OFF") or "").strip().lower() in (
         "1",
@@ -140,35 +149,25 @@ def _run_eod_job() -> None:
     if eod_ok:
         # FMP consensus vintages: revision signals can only be backtested from history we save.
         try:
-            import threading
-
             from config_loader import load_config as _lc
             from signals.alpha.estimates_snapshot import run as _snap_estimates
 
-            threading.Thread(
-                target=lambda: logger.info("[eod-scheduler] estimates snapshot %s", _snap_estimates(_lc())),
-                daemon=True,
-                name="fmp-estimates-snapshot",
-            ).start()
+            _start_bg(
+                lambda: logger.info("[eod-scheduler] estimates snapshot %s", _snap_estimates(_lc())),
+                "fmp-estimates-snapshot",
+            )
         except Exception:
             logger.exception("[eod-scheduler] estimates snapshot failed to start")
         # Fallback for the 4:40 PM market-scheduler job; run_monthly skips until 21 sessions pass.
         try:
-            import threading
-
             from signals.promising_picks import run_monthly as _promising
 
-            threading.Thread(
-                target=lambda: logger.info("[eod-scheduler] promising picks %s", _promising()),
-                daemon=True,
-                name="promising-picks",
-            ).start()
+            _start_bg(lambda: logger.info("[eod-scheduler] promising picks %s", _promising()), "promising-picks")
         except Exception:
             logger.exception("[eod-scheduler] promising picks failed to start")
         try:
-            import threading
             from signals.sp500_scan import run_scan as _sp500_scan
-            threading.Thread(target=_sp500_scan, daemon=True, name="sp500-scan").start()
+            _start_bg(_sp500_scan, "sp500-scan")
             from research.panel import run_in_background as _research_panel
 
             if "PYTEST_CURRENT_TEST" not in os.environ:
@@ -176,7 +175,7 @@ def _run_eod_job() -> None:
             from signals.cache import get_signals_panel as _gsp
             from signals.edgar_8k import run_scan as _8k_scan
             _tk = [str(r.get("ticker")) for r in ((_gsp() or {}).get("signals") or []) if isinstance(r, dict) and r.get("ticker")]
-            threading.Thread(target=lambda: _8k_scan(_tk), daemon=True, name="edgar-8k").start()
+            _start_bg(lambda: _8k_scan(_tk), "edgar-8k")
         except Exception:
             logger.exception("[eod-scheduler] S&P 500 scan failed to start")
         # New snapshot → recompute forward tracking now (daily 1d calls, per-ticker index)
