@@ -3976,6 +3976,17 @@ async def get_day_range_scorecard(ticker: str | None = Query(None)):
     return await run_in_threadpool(scorecard, ticker)
 
 
+@router.get("/day-range/blend-review")
+async def get_day_range_blend_review():
+    """Raw blend / ours / options 80% ranges vs close for BLEND_TICKERS (research review of the 50/50 blend)."""
+    from starlette.concurrency import run_in_threadpool
+
+    from signals.day_range_log import blend_review_rows
+
+    rows = await run_in_threadpool(blend_review_rows)
+    return {"n": len(rows), "rows": rows}
+
+
 @router.get("/pre-market")
 async def get_pre_market(refresh: bool = Query(False)):
     """

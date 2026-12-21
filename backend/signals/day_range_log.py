@@ -292,6 +292,24 @@ def today_open_forecast(ticker: str, day: str) -> dict[str, Any] | None:
     return {k: snap.get(k) for k in ("open_mid", "open_low", "open_high", "open_low50", "open_high50", "premarket")}
 
 
+def blend_review_rows(limit: int = 90) -> list[dict[str, Any]]:
+    """Per snapshot for blend tickers: blend (shown), ours and options 80% close ranges vs the official close."""
+    rows = []
+    for p in sorted(_dir().glob("*.json"))[-limit:]:
+        d = _load(p.stem)
+        for slot, snaps in (d.get("snapshots") or {}).items():
+            sc = (d.get("scored") or {}).get(slot) or {}
+            for t, snap in snaps.items():
+                b, r = snap.get("blend"), sc.get(t)
+                if not b or not r or r.get("close") is None:
+                    continue
+                rows.append({"date": p.stem, "slot": slot, "ticker": t, "close": r["close"],
+                             "blend_low": snap.get("close_low"), "blend_high": snap.get("close_high"),
+                             "ours_low": b.get("ours_low80"), "ours_high": b.get("ours_high80"),
+                             "opt_low": snap.get("opt_low80"), "opt_high": snap.get("opt_high80")})
+    return rows
+
+
 def scorecard(ticker: str | None = None) -> dict[str, Any]:
     days = _recent_days()
     out = {"days": len(days), "since": days[0]["date"] if days else None,
