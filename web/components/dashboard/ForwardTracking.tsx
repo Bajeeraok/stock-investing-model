@@ -25,6 +25,7 @@ interface RecordRow {
   gates_passed?: number | null;
   gates_total?: number | null;
   gates_frozen?: boolean | null;
+  entry_mode?: string | null;
   hit_st_target?: number | null;
   hit_st_stop?: number | null;
   trim_net_score_pct?: number | null;
@@ -32,6 +33,25 @@ interface RecordRow {
   max_drawdown_pct?: number | null;
   /** Which gate/band/regime logic version produced this signal — see signals/model_version.py. */
   model_version?: string | null;
+}
+
+const ENTRY_MODE_LABEL: Record<string, string> = {
+  full_go: "Gates open",
+  starter_only: "Starter only",
+  hard_lock: "Entries locked",
+};
+
+/** Plain-language read of the two layers: the call (score + odds) and the 4 entry gates. */
+function plainMeaning(r: RecordRow): string {
+  const sig = (r.our_signal || "").toUpperCase();
+  const mode = r.entry_mode || (r.gate_cleared ? "full_go" : null);
+  const buyCall = sig === "BUY" || sig === "STRONG BUY" || sig === "HOLD/ADD";
+  const exitCall = ["SELL", "AVOID", "REDUCE", "CONSIDER TRIM"].includes(sig);
+  if (exitCall) return mode === "full_go" ? "Exit-side call, gates open" : "Exit-side call";
+  if (mode === "full_go") return buyCall ? "Buy call, gates open" : "Gates open, no buy call";
+  if (mode === "starter_only") return buyCall ? "Buy call, starter only" : "Starter only, no buy call";
+  if (mode === "hard_lock") return buyCall ? "Buy call, entries locked" : "Entries locked";
+  return buyCall ? "Buy call" : "No buy call";
 }
 
 interface HorizonSummary {
@@ -622,7 +642,7 @@ export function ForwardTracking({
           <div className="flex flex-wrap gap-x-3 gap-y-1 text-[13px]">
             {Object.entries(summary_by_entry_mode).map(([em, s]) => (
               <span key={em} className="text-slate-300">
-                <span className="text-slate-400">{em}:</span>{" "}
+                <span className="text-slate-400">{ENTRY_MODE_LABEL[em] ?? em}:</span>{" "}
                 {fmt(s.avg_return_20d_pct ?? s.avg_return_pct ?? 0)} win {s.hit_rate_pct ?? s.win_rate_pct ?? "—"}%
                 (n={s.n_observations})
               </span>
@@ -755,6 +775,7 @@ export function ForwardTracking({
               <th className="sticky top-0 z-[20] py-1.5 pr-2 font-medium bg-slate-800/95 backdrop-blur-sm">Hz</th>
               <th className="sticky top-0 z-[20] py-1.5 pr-2 font-medium bg-slate-800/95 backdrop-blur-sm">Signal</th>
               <th className="sticky top-0 z-[20] py-1.5 pr-2 font-medium bg-slate-800/95 backdrop-blur-sm">Gates</th>
+              <th className="sticky top-0 z-[20] py-1.5 pr-2 font-medium bg-slate-800/95 backdrop-blur-sm" title="Signal = is the setup strong enough to call a buy (score + 1-month odds). Gates = if you buy, are the 4 safety checks open.">Meaning</th>
               <th className="sticky top-0 z-[20] py-1.5 pr-2 font-medium bg-slate-800/95 backdrop-blur-sm">Return</th>
               <th className="sticky top-0 z-[20] py-1.5 pr-2 font-medium bg-slate-800/95 backdrop-blur-sm">ST tgt</th>
               <th className="sticky top-0 z-[20] py-1.5 pr-2 font-medium bg-slate-800/95 backdrop-blur-sm">ST stop</th>
@@ -778,6 +799,7 @@ export function ForwardTracking({
                     "—"
                   )}
                 </td>
+                <td className="py-1.5 pr-2 text-slate-300 text-[13px] whitespace-nowrap">{plainMeaning(r)}</td>
                 <td className="py-1.5 pr-2">
                   {r.forward_status === "pending" || r.actual_return_pct == null ? (
                     <span
